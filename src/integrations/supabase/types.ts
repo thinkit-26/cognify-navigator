@@ -327,10 +327,13 @@ export type Database = {
         Row: {
           chapters: number[]
           completed_at: string | null
+          current_index: number
           correct_count: number | null
           id: string
           overall_feedback: string | null
           overall_score: number | null
+          pending: Json | null
+          question_ids: number[] | null
           session_id: string
           started_at: string
           status: string
@@ -341,10 +344,13 @@ export type Database = {
         Insert: {
           chapters?: number[]
           completed_at?: string | null
+          current_index?: number
           correct_count?: number | null
           id?: string
           overall_feedback?: string | null
           overall_score?: number | null
+          pending?: Json | null
+          question_ids?: number[] | null
           session_id: string
           started_at?: string
           status?: string
@@ -355,10 +361,13 @@ export type Database = {
         Update: {
           chapters?: number[]
           completed_at?: string | null
+          current_index?: number
           correct_count?: number | null
           id?: string
           overall_feedback?: string | null
           overall_score?: number | null
+          pending?: Json | null
+          question_ids?: number[] | null
           session_id?: string
           started_at?: string
           status?: string

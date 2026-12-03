@@ -2,15 +2,13 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { buildPrompt, type RawQuestion } from "@/lib/viva/booklet";
+import { askGemini } from "@/lib/viva/gemini";
 
 /**
  * Gemini calls for the admin tools: reading a part of a Viva booklet, and reading the headings of derivations
  * from pictures. The Gemini key stays here on the server (GEMINI_API_KEY, a Cloudflare secret), never in the
  * browser. Only a signed-in admin may call these.
  */
-
-const MODEL = "gemini-3.5-flash"; // the same model the Viva backend grades with
-const RETRY_STATUSES = new Set([429, 503]);
 
 const ITEM = {
   type: "OBJECT",
@@ -33,29 +31,6 @@ type Context = { supabase: { from: (t: "user_roles") => any }; userId: string };
 async function requireAdmin(context: Context) {
   const { data: admin } = await context.supabase.from("user_roles").select("id").eq("user_id", context.userId).eq("role", "admin").maybeSingle();
   if (!admin) throw new Error("Only an admin can use this.");
-}
-
-/** One Gemini call that must answer in the given JSON shape; retried when Gemini is busy. */
-async function askGemini<T>(parts: unknown[], schema: unknown): Promise<T> {
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) throw new Error("GEMINI_API_KEY is not set on the server.");
-  // GEMINI_API_BASE exists so tests can point this at a stand-in; production leaves it unset.
-  const base = process.env.GEMINI_API_BASE || "https://generativelanguage.googleapis.com";
-  const body = JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: "application/json", responseSchema: schema } });
-
-  for (let attempt = 0; ; attempt++) {
-    const res = await fetch(`${base}/v1beta/models/${MODEL}:generateContent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      body,
-    });
-    if (res.ok) {
-      const json = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-      return JSON.parse(json.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "") as T;
-    }
-    if (!RETRY_STATUSES.has(res.status) || attempt === 2) throw new Error(`Gemini answered ${res.status}.`);
-    await new Promise((r) => setTimeout(r, 3000 * 2 ** attempt));
-  }
 }
 
 const Input = z.object({
