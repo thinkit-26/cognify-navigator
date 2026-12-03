@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import Button from "@/components/viva/Button";
 import MicrophoneContainer, { RecordingPhase } from "@/components/viva/MicrophoneContainer";
-import { getQuestion, submitAnswer } from "@/lib/viva/api";
+import { getQuestion, submitAnswer, submitFollowUp } from "@/lib/viva/api";
 import { logAnswer } from "@/lib/viva/log";
 import {
   beginResponse,
@@ -55,6 +55,8 @@ function VivaPage() {
   // An answer that transcribes to nothing (muted mic, silence) gets one retry per question.
   const emptyRetriedFor = useRef<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // The server's one follow-up question for a partly right answer. The reply goes to /viva/follow-up.
+  const [followUp, setFollowUp] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -94,8 +96,9 @@ function VivaPage() {
       setQuestion(data.question);
       setQuestionNumber(data.question_number);
       setTotalQuestions(data.total_questions);
+      setFollowUp(data.follow_up ?? null);
       beginQuestionLog(data.question, data.question_number);
-      resetToReading(data.question.question);
+      resetToReading(data.follow_up ?? data.question.question);
     } catch {
       // network or server error — stay on page, user can retry via Next
     }
@@ -133,9 +136,10 @@ function VivaPage() {
   }
 
   async function handleTranscriptionDone() {
-    if (!sessionId || isSubmitting) return;
+    if (!sessionId || !question || isSubmitting) return;
 
-    if (!transcriptRef.current.trim() && emptyRetriedFor.current !== questionNumber) {
+    // An empty reply to a follow-up just keeps the first mark, so it is not asked again.
+    if (!followUp && !transcriptRef.current.trim() && emptyRetriedFor.current !== questionNumber) {
       emptyRetriedFor.current = questionNumber;
       setNotice("We couldn't hear your answer. Check your microphone and try again.");
       handleTranscriptionFailed();
@@ -143,23 +147,42 @@ function VivaPage() {
     }
     setIsSubmitting(true);
 
-    const answerToSubmit = transcriptRef.current.trim() || "No answer recorded";
+    const spoken = transcriptRef.current.trim();
+    const answerToSubmit = followUp ? spoken : spoken || "No answer recorded";
 
     try {
       const submitStartedAt = performance.now();
-      const response = await submitAnswer(sessionId, answerToSubmit);
+      const response = followUp
+        ? await submitFollowUp(sessionId, question.id, answerToSubmit)
+        : await submitAnswer(sessionId, question.id, answerToSubmit);
       noteSubmit(true, performance.now() - submitStartedAt);
-      if (question) void logAnswer(sessionId, question, questionNumber, answerToSubmit);
+      if (!followUp && response.status !== "already_answered") {
+        void logAnswer(sessionId, question, questionNumber, answerToSubmit);
+      }
 
       // Close this answer's diagnostic line before the next question opens one.
       endResponse();
+      setNotice(null);
+
+      if (response.status === "already_answered") {
+        await loadQuestion();
+        return;
+      }
 
       if (response.status === "completed") {
         navigate({ to: "/viva/evaluating" });
         return;
       }
 
-      setNotice(null);
+      if (response.status === "follow_up") {
+        // Same question, one more answer window; the first mark stays hidden like every mark.
+        setFollowUp(response.follow_up);
+        beginQuestionLog(question, questionNumber);
+        resetToReading(response.follow_up);
+        return;
+      }
+
+      setFollowUp(null);
       setQuestion(response.next_question);
       setQuestionNumber(response.question_number);
       setTotalQuestions(response.total_questions);
@@ -185,7 +208,7 @@ function VivaPage() {
     if (sessionId && question) {
       beginQuestionLog(question, questionNumber);
     }
-    resetToReading(question?.question ?? "");
+    resetToReading(followUp ?? question?.question ?? "");
   }
 
   function handleManualAdvance() {
@@ -202,7 +225,8 @@ function VivaPage() {
     );
   }
 
-  const phaseTotal = phase === "reading" ? computeReadingTime(question.question) : ANSWER_TIME;
+  const shownText = followUp ?? question.question;
+  const phaseTotal = phase === "reading" ? computeReadingTime(shownText) : ANSWER_TIME;
   const fraction = phase === "processing" ? 0 : Math.max(0, Math.min(1, timeLeft / phaseTotal));
   const RING = 2 * Math.PI * 44;
 
@@ -220,13 +244,19 @@ function VivaPage() {
       </div>
 
       <motion.div
-        key={question.id}
+        key={`${question.id}-${followUp ? "follow-up" : "question"}`}
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         className={`${vivaCard} p-8 md:p-12`}
       >
+        {followUp && (
+          <div className="mb-4 text-center">
+            <Eyebrow>FOLLOW-UP QUESTION</Eyebrow>
+            <p className="mt-2 text-sm font-semibold text-navy/50 dark:text-cream/50">{question.question}</p>
+          </div>
+        )}
         <h2 className="text-balance text-center text-2xl font-extrabold leading-snug text-navy dark:text-cream md:text-4xl">
-          {question.question}
+          {shownText}
         </h2>
 
         <div className="mt-10 flex flex-col items-center">
@@ -268,12 +298,22 @@ function VivaPage() {
       <div className="mt-8 flex items-center justify-between gap-4">
         <div className="text-sm font-semibold text-navy/60 dark:text-cream/60">
           {phase === "reading" &&
-            (notice ? <span className="text-orange">{notice}</span> : "Read the question. Recording starts automatically.")}
+            (notice ? (
+              <span className="text-orange">{notice}</span>
+            ) : followUp ? (
+              "Answer the follow-up. Recording starts automatically."
+            ) : (
+              "Read the question. Recording starts automatically."
+            ))}
           {phase === "recording" && "Recording your answer..."}
-          {phase === "processing" && "Processing your answer..."}
+          {phase === "processing" && "Marking your answer..."}
         </div>
         <Button onClick={handleManualAdvance} disabled={phase !== "recording" || isSubmitting} className="px-8 py-3">
-          {phase === "processing" ? "Processing audio..." : questionNumber === totalQuestions ? "Finish viva" : "Next question"}
+          {phase === "processing"
+            ? "Marking..."
+            : questionNumber === totalQuestions
+              ? "Finish viva"
+              : "Next question"}
         </Button>
       </div>
     </VivaShell>

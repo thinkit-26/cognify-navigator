@@ -5,9 +5,14 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException
 
 from core.loader import load_questions
 from core.logging import get_logger, log_event, redact
-from models.schemas import VivaRequest, AnswerRequest
+from models.schemas import VivaRequest, AnswerRequest, FollowUpRequest
 from services.session_manager import session_manager
-from services.gemini_evaluator import evaluate_session, build_final_evaluation
+from services.gemini_evaluator import (
+    build_final_evaluation,
+    grade_answer,
+    grade_with_follow_up,
+    summarise,
+)
 
 log = get_logger("viva")
 
@@ -19,10 +24,8 @@ router = APIRouter(
 
 def _run_evaluation(session_id: str) -> None:
     """
-    Runs after the answer response has been sent, so a slow Gemini call (up to
-    ~45s of retry backoff) can no longer outlive the client's request timeout.
-    /viva/evaluation/{id} still reports "pending" until this finishes, which is
-    exactly what the frontend already polls for.
+    Runs after the last answer's response has been sent. Every answer is already
+    marked; this only writes the summary, so the page's "pending" poll is short.
     """
     session = session_manager.get_session(session_id)
     if session is None:
@@ -43,8 +46,7 @@ def _run_evaluation(session_id: str) -> None:
     )
 
     try:
-        raw_eval = evaluate_session(session.answers)
-        final_eval = build_final_evaluation(session.answers, raw_eval)
+        final_eval = build_final_evaluation(session.answers, summarise(session.answers))
         session.set_evaluation(final_eval)
         log_event(
             log,
@@ -140,36 +142,22 @@ def get_question(session_id: str):
     return {
         "question_number": session.current_index + 1,
         "total_questions": len(session.questions),
-        "question": question
+        "question": question,
+        # Set when the page lost the follow-up response and reloads: ask it again.
+        "follow_up": session.pending["follow_up"] if session.pending else None,
     }
 
 
-@router.post("/answer")
-def submit_answer(request: AnswerRequest, background_tasks: BackgroundTasks):
-
-    session = session_manager.get_session(request.session_id)
-
-    if session is None:
-        log_event(
-            log,
-            "answer_session_missing",
-            level=logging.WARNING,
-            session_id=request.session_id,
-        )
-        return {"error": "Session not found"}
-
-    session.submit_answer(request.answer)
-
+def _next_step(session, session_id: str, background_tasks: BackgroundTasks) -> dict:
     if session.is_completed():
-
         log_event(
             log,
             "session_completed",
-            session_id=request.session_id,
+            session_id=session_id,
             total_answers=len(session.answers),
         )
         # Handled after the response is sent — see _run_evaluation.
-        background_tasks.add_task(_run_evaluation, request.session_id)
+        background_tasks.add_task(_run_evaluation, session_id)
 
         return {
             "status": "completed",
@@ -182,6 +170,77 @@ def submit_answer(request: AnswerRequest, background_tasks: BackgroundTasks):
         "question_number": session.current_index + 1,
         "total_questions": len(session.questions)
     }
+
+
+def _session_or_404(session_id: str):
+    session = session_manager.get_session(session_id)
+    if session is None:
+        log_event(log, "answer_session_missing", level=logging.WARNING, session_id=session_id)
+        raise HTTPException(status_code=404, detail="Session not found")
+    return session
+
+
+@router.post("/answer")
+def submit_answer(request: AnswerRequest, background_tasks: BackgroundTasks):
+
+    session = _session_or_404(request.session_id)
+
+    with session.lock:
+        current = session.get_current_question()
+        if (
+            current is None
+            or session.pending is not None
+            or (request.question_id is not None and request.question_id != current["id"])
+        ):
+            # Already answered (a retry or a double click): the page moves on to the current state.
+            raise HTTPException(status_code=409, detail="This question was already answered.")
+
+        follow_up = session.submit_answer(request.answer, grade_answer)
+        mark = session.pending or session.answers[-1]
+        log_event(
+            log,
+            "answer_marked",
+            session_id=request.session_id,
+            question_id=current["id"],
+            status=mark["status"],
+            grader=mark["grader"],
+            follow_up=follow_up is not None,
+        )
+
+        if follow_up:
+            return {
+                "status": "follow_up",
+                "follow_up": follow_up,
+                "question_id": current["id"],
+                "question_number": session.current_index + 1,
+                "total_questions": len(session.questions),
+            }
+
+        return _next_step(session, request.session_id, background_tasks)
+
+
+@router.post("/follow-up")
+def submit_follow_up(request: FollowUpRequest, background_tasks: BackgroundTasks):
+
+    session = _session_or_404(request.session_id)
+
+    with session.lock:
+        # Only a reply to the follow-up this server offered, once.
+        if session.pending is None or session.pending["question_id"] != request.question_id:
+            raise HTTPException(status_code=409, detail="No follow-up is waiting for this question.")
+
+        session.submit_follow_up(request.reply, grade_with_follow_up)
+        mark = session.answers[-1]
+        log_event(
+            log,
+            "follow_up_marked",
+            session_id=request.session_id,
+            question_id=request.question_id,
+            status=mark["status"],
+            raised=mark.get("score_before_follow_up") is not None,
+        )
+
+        return _next_step(session, request.session_id, background_tasks)
 
 
 @router.get("/evaluation/{session_id}")

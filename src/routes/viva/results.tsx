@@ -5,7 +5,7 @@ import Button from "@/components/viva/Button";
 import { getEvaluation } from "@/lib/viva/api";
 import { logEvaluation } from "@/lib/viva/log";
 import { useExamLock, isExamLocked } from "@/lib/viva/useExamLock";
-import type { Evaluation } from "@/lib/viva/types";
+import type { Evaluation, QuestionResult } from "@/lib/viva/types";
 import jsPDF from "jspdf";
 import { requireVivaAccess } from "@/lib/viva/guard";
 import { Eyebrow, VivaShell, vivaCard } from "@/components/viva/Shell";
@@ -23,6 +23,12 @@ function performanceLabel(score: number) {
   if (score >= 40) return { label: "Needs improvement", color: "bg-amber-100 text-amber-800" };
   return { label: "Needs a lot of practice", color: "bg-rose-100 text-rose-800" };
 }
+
+const verdict = (q: QuestionResult) =>
+  q.is_correct ? "Correct" : q.status === "partially_correct" ? "Partly correct" : "Incorrect";
+
+const raisedNote = (q: QuestionResult) =>
+  q.score_before_follow_up != null ? ` Raised by the follow-up from ${q.score_before_follow_up}/10` : "";
 
 function ResultsPage() {
   const navigate = useNavigate();
@@ -78,8 +84,6 @@ function ResultsPage() {
     doc.text(`Overall Score: ${evaluation.overall_score}%`, 14, y);
     y += 8;
     doc.text(`Correct Answers: ${evaluation.correct_count} / ${evaluation.total_questions}`, 14, y);
-    y += 8;
-    doc.text(`Accuracy (on correct answers): ${evaluation.accuracy_of_correct}%`, 14, y);
     y += 12;
 
     doc.setFontSize(14);
@@ -120,6 +124,15 @@ function ResultsPage() {
       doc.text(answerLines, 14, y);
       y += answerLines.length * 5 + 4;
 
+      if (q.follow_up) {
+        const followLines = doc.splitTextToSize(
+          `Follow-up: ${q.follow_up}  Your reply: ${q.follow_up_answer || "No reply"}`,
+          180
+        );
+        doc.text(followLines, 14, y);
+        y += followLines.length * 5 + 4;
+      }
+
       if (y > 260) {
         doc.addPage();
         y = 20;
@@ -127,7 +140,7 @@ function ResultsPage() {
 
       doc.setFont("helvetica", "normal");
       doc.setFontSize(11);
-      doc.text(`Result: ${q.is_correct ? "Correct" : "Incorrect"} (Score: ${q.score}/10)`, 14, y);
+      doc.text(`Result: ${verdict(q)} (Score: ${q.score}/10)${raisedNote(q)}`, 14, y);
       y += 6;
 
       const feedbackLines = doc.splitTextToSize(q.feedback, 180);
@@ -197,7 +210,7 @@ function ResultsPage() {
             <Eyebrow className="!text-orange-glow">YOUR VIVA RESULT</Eyebrow>
             <div className={`mt-3 inline-block rounded-full px-4 py-1.5 text-sm font-bold ${performance.color}`}>{performance.label}</div>
             <p className="mt-4 text-lg text-white/80">
-              {evaluation.correct_count} of {evaluation.total_questions} answers correct, {evaluation.accuracy_of_correct}% accuracy on the correct ones.
+              {evaluation.correct_count} of {evaluation.total_questions} answers correct.
             </p>
             {evaluation.overall_feedback && <p className="mt-3 leading-relaxed text-white/65">{evaluation.overall_feedback}</p>}
           </div>
@@ -221,16 +234,33 @@ function ResultsPage() {
               </div>
               <span
                 className={`shrink-0 self-start rounded-full px-4 py-1.5 text-sm font-bold ${
-                  q.is_correct ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"
+                  q.is_correct
+                    ? "bg-emerald-100 text-emerald-800"
+                    : q.status === "partially_correct"
+                      ? "bg-amber-100 text-amber-800"
+                      : "bg-rose-100 text-rose-800"
                 }`}
               >
-                {q.is_correct ? "Correct" : "Incorrect"} · {q.score}/10
+                {verdict(q)} · {q.score}/10
               </span>
             </div>
             <div className="mt-4 rounded-2xl bg-secondary/70 p-4 text-sm text-navy/80 dark:text-cream/80">
               <span className="font-extrabold text-navy dark:text-cream">Your answer: </span>
               {q.student_answer || <span className="italic text-navy/40">No answer recorded</span>}
             </div>
+            {q.follow_up && (
+              <div className="mt-3 rounded-2xl border border-orange/30 p-4 text-sm text-navy/80 dark:text-cream/80">
+                <p>
+                  <span className="font-extrabold text-orange">Follow-up: </span>
+                  {q.follow_up}
+                </p>
+                <p className="mt-2">
+                  <span className="font-extrabold text-navy dark:text-cream">Your reply: </span>
+                  {q.follow_up_answer || <span className="italic text-navy/40">No reply</span>}
+                </p>
+                {raisedNote(q) && <p className="mt-2 font-bold text-emerald-700">{raisedNote(q).trim()}</p>}
+              </div>
+            )}
             {q.feedback && <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{q.feedback}</p>}
           </motion.div>
         ))}

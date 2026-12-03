@@ -72,6 +72,10 @@ export async function logEvaluation(sessionId: string, evaluation: Evaluation) {
       score: q.score,
       is_correct: q.is_correct,
       feedback: q.feedback,
+      grader: q.grader ?? null,
+      follow_up_question: q.follow_up ?? null,
+      follow_up_answer: q.follow_up_answer ?? null,
+      score_before_follow_up: q.score_before_follow_up ?? null,
     }));
     if (rows.length) {
       const { error: aErr } = await supabase.from("viva_answers").upsert(rows, { onConflict: "session_id,question_id" });

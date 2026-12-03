@@ -113,6 +113,15 @@ function Attempt({ s, answers, onOpen }: { s: Session; answers: Answer[] | undef
           <div key={a.id} className="q">
             <p><b>{a.question_number ? `Q${a.question_number}. ` : ""}{a.question}</b></p>
             <p style={{ color: "var(--soft)" }}>{a.student_answer}</p>
+            {a.follow_up_question && (
+              <>
+                <p><b>Follow-up:</b> {a.follow_up_question}</p>
+                <p style={{ color: "var(--soft)" }}>{a.follow_up_answer || "No reply"}</p>
+                {a.score_before_follow_up != null && (
+                  <p className="fb" style={{ color: "var(--good)" }}>Raised by the follow-up from {a.score_before_follow_up}</p>
+                )}
+              </>
+            )}
             {a.score != null && (
               <p className="fb" style={{ color: a.is_correct ? "var(--good)" : "var(--bad)" }}>
                 Score {a.score}{a.feedback ? ` - ${a.feedback}` : ""}

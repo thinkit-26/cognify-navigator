@@ -151,12 +151,16 @@ export type Database = {
           answered_at: string
           chapter: string | null
           feedback: string | null
+          follow_up_answer: string | null
+          follow_up_question: string | null
+          grader: string | null
           id: string
           is_correct: boolean | null
           question: string
           question_id: number
           question_number: number | null
           score: number | null
+          score_before_follow_up: number | null
           session_id: string
           student_answer: string
           topic: string | null
@@ -166,12 +170,16 @@ export type Database = {
           answered_at?: string
           chapter?: string | null
           feedback?: string | null
+          follow_up_answer?: string | null
+          follow_up_question?: string | null
+          grader?: string | null
           id?: string
           is_correct?: boolean | null
           question: string
           question_id: number
           question_number?: number | null
           score?: number | null
+          score_before_follow_up?: number | null
           session_id: string
           student_answer: string
           topic?: string | null
@@ -181,12 +189,16 @@ export type Database = {
           answered_at?: string
           chapter?: string | null
           feedback?: string | null
+          follow_up_answer?: string | null
+          follow_up_question?: string | null
+          grader?: string | null
           id?: string
           is_correct?: boolean | null
           question?: string
           question_id?: number
           question_number?: number | null
           score?: number | null
+          score_before_follow_up?: number | null
           session_id?: string
           student_answer?: string
           topic?: string | null
