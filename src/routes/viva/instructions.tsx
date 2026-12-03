@@ -61,9 +61,10 @@ function InstructionsPage() {
       const session = await startViva(chapters, topics);
 
       localStorage.setItem("sessionId", session.session_id);
-      void logSessionStart(session.session_id, chapters, topics, session.total_questions);
+      lockExam(); // first, while the click still allows full screen
 
-      lockExam();
+      // The backend saves marks under this row, so it must exist before the first answer.
+      await logSessionStart(session.session_id, chapters, topics, session.total_questions);
       navigate({ to: "/viva/viva" });
     } catch {
       setStarting(false);

@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import Button from "@/components/viva/Button";
 import MicrophoneContainer, { RecordingPhase } from "@/components/viva/MicrophoneContainer";
 import { getQuestion, submitAnswer, submitFollowUp } from "@/lib/viva/api";
-import { logAnswer, logFlag, type FlagKind } from "@/lib/viva/log";
+import { logFlag, type FlagKind } from "@/lib/viva/log";
 import { speak } from "@/lib/viva/speech";
 import {
   beginResponse,
@@ -204,9 +204,6 @@ function VivaPage() {
         ? await submitFollowUp(sessionId, question.id, answerToSubmit)
         : await submitAnswer(sessionId, question.id, answerToSubmit);
       noteSubmit(true, performance.now() - submitStartedAt);
-      if (!followUp && response.status !== "already_answered") {
-        void logAnswer(sessionId, question, questionNumber, answerToSubmit);
-      }
 
       // Close this answer's diagnostic line before the next question opens one.
       endResponse();

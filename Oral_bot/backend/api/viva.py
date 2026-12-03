@@ -4,6 +4,7 @@ import time
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 
 from core.loader import load_questions
+from core.results import save_answer, save_result
 from core.logging import get_logger, log_event, redact
 from models.schemas import VivaRequest, AnswerRequest, FollowUpRequest
 from services.session_manager import session_manager
@@ -48,6 +49,7 @@ def _run_evaluation(session_id: str) -> None:
     try:
         final_eval = build_final_evaluation(session.answers, summarise(session.answers))
         session.set_evaluation(final_eval)
+        save_result(session, final_eval)
         log_event(
             log,
             "evaluation_finished",
@@ -149,6 +151,10 @@ def get_question(session_id: str):
 
 
 def _next_step(session, session_id: str, background_tasks: BackgroundTasks) -> dict:
+    # The question just finished (with its follow-up, if any): store its mark. Runs before the
+    # end-of-viva task below, which BackgroundTasks keeps in order.
+    background_tasks.add_task(save_answer, session, session.answers[-1])
+
     if session.is_completed():
         log_event(
             log,
