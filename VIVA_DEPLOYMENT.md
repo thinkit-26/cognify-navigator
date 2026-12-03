@@ -56,22 +56,22 @@ In the **Cloudflare** deployment settings (Workers/Pages build environment), set
 | Variable | Value |
 |---|---|
 | `VITE_ORALBOT_BACKEND` | `https://your-render-service.onrender.com` |
-| `VIVA_TOKEN_SECRET` | random secret, add it as a **Secret**. Must match the backend's `VIVA_TOKEN_SECRET` (`openssl rand -hex 32`) |
 | `GEMINI_API_KEY` | your Gemini key, add it as a **Secret**. Used by the admin Viva Questions tab to read uploaded booklets (it never reaches the browser) |
 
 Then redeploy the frontend.
 
 ### Student accounts
 
-Students sign in (or create an account) on `/viva/gate` with email and password, through the
-same Supabase project as the rest of the site. The server function `issueVivaToken` checks that
-Supabase session and then issues the signed Viva token, so the old shared access code
-(`VIVA_ACCESS_CODE`) is no longer used and can be deleted from the Cloudflare env.
+Students sign in (or create an account, or use Google) on `/viva/gate`, through the same Supabase
+project as the rest of the site. The page sends the student's Supabase access token with every
+backend call, and the backend checks it with Supabase (`core/auth.py`), so there is no shared
+secret between the site and the backend. `VIVA_ACCESS_CODE` and `VIVA_TOKEN_SECRET` are no longer
+used and can be deleted from Cloudflare and the backend `.env`.
 
-Each attempt is saved to the student's own account in two tables, `viva_sessions` and
-`viva_answers` (migration `supabase/migrations/20261115000000_viva_student_logs.sql`). Row level
-security lets a student read and write only their own rows, and admins read all. Students see
-their history at `/viva/history`.
+The backend saves each attempt to the student's account (service role key, `core/results.py`):
+`viva_sessions` for the attempt and `viva_answers` for every marked answer. Students can read
+their own rows but cannot write attempts or marks; admins read all and change marks through
+`viva_change_mark`. Students see their history at `/viva/history`.
 
 In the Supabase dashboard, check **Authentication > URL configuration** (site URL and the
 `/reset-password` redirect) and whether **Confirm email** is on: if it is, a new student must
@@ -95,7 +95,8 @@ With both the backend (Render) and frontend (Cloudflare) deployed:
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| Sign-in works but the next page bounces back to the gate | `VIVA_TOKEN_SECRET` missing on Cloudflare | Add it as a **Secret** (same value as the backend), redeploy |
+| Every viva call returns 401 and the student is sent back to sign in | Backend `SUPABASE_URL` points at a different Supabase project than the site | Use the site's project URL and its service role key in the backend `.env`, restart |
+| Backend will not start: "SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set" | Missing from the backend `.env` | Add both, restart |
 | Chapters never load / network error | Frontend still calling `127.0.0.1:8000` | Set `VITE_ORALBOT_BACKEND` to the Render URL and redeploy |
 | CORS error in the browser console | `CORS_ORIGINS` doesn't include your site | Add the exact origin to `CORS_ORIGINS` on Render, redeploy backend |
 | "DEEPGRAM_API_KEY not found" / "GEMINI_API_KEY not found" | Keys not set on Render | Add them in the Render Environment tab |

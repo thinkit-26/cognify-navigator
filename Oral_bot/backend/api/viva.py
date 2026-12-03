@@ -1,9 +1,11 @@
 import logging
 import time
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 
 from core.loader import load_questions
+from core.auth import current_student
+from core.results import save_answer, save_result, save_start
 from core.logging import get_logger, log_event, redact
 from models.schemas import VivaRequest, AnswerRequest, FollowUpRequest
 from services.session_manager import session_manager
@@ -48,6 +50,7 @@ def _run_evaluation(session_id: str) -> None:
     try:
         final_eval = build_final_evaluation(session.answers, summarise(session.answers))
         session.set_evaluation(final_eval)
+        save_result(session, final_eval)
         log_event(
             log,
             "evaluation_finished",
@@ -70,7 +73,7 @@ def _run_evaluation(session_id: str) -> None:
 
 
 @router.post("/start")
-def start_viva(request: VivaRequest):
+def start_viva(request: VivaRequest, background_tasks: BackgroundTasks, user_id: str = Depends(current_student)):
 
     questions = load_questions()
 
@@ -93,6 +96,10 @@ def start_viva(request: VivaRequest):
             status_code=400,
             detail="No questions are available for the selected topics.",
         )
+
+    # The viva belongs to the signed-in student; only they can answer it or see its result.
+    session.user_id = user_id
+    background_tasks.add_task(save_start, session, request.chapters, request.topics)
 
     selected_topics = sorted({q["topic"] for q in session.questions})
     selected_concepts = len({q.get("concept") or q["id"] for q in session.questions})
@@ -127,12 +134,9 @@ def start_viva(request: VivaRequest):
 
 
 @router.get("/question/{session_id}")
-def get_question(session_id: str):
+def get_question(session_id: str, user_id: str = Depends(current_student)):
 
-    session = session_manager.get_session(session_id)
-
-    if session is None:
-        return {"error": "Session not found"}
+    session = _session_or_404(session_id, user_id)
 
     if session.is_completed():
         return {"status": "completed"}
@@ -149,6 +153,10 @@ def get_question(session_id: str):
 
 
 def _next_step(session, session_id: str, background_tasks: BackgroundTasks) -> dict:
+    # The question just finished (with its follow-up, if any): store its mark. Runs before the
+    # end-of-viva task below, which BackgroundTasks keeps in order.
+    background_tasks.add_task(save_answer, session, session.answers[-1])
+
     if session.is_completed():
         log_event(
             log,
@@ -172,18 +180,23 @@ def _next_step(session, session_id: str, background_tasks: BackgroundTasks) -> d
     }
 
 
-def _session_or_404(session_id: str):
+def _without_follow_up(question: str, expected: str, answer: str) -> dict:
+    return {**grade_answer(question, expected, answer), "follow_up": None}
+
+
+def _session_or_404(session_id: str, user_id: str):
     session = session_manager.get_session(session_id)
-    if session is None:
+    # Another student's viva looks the same as a missing one.
+    if session is None or session.user_id != user_id:
         log_event(log, "answer_session_missing", level=logging.WARNING, session_id=session_id)
         raise HTTPException(status_code=404, detail="Session not found")
     return session
 
 
 @router.post("/answer")
-def submit_answer(request: AnswerRequest, background_tasks: BackgroundTasks):
+def submit_answer(request: AnswerRequest, background_tasks: BackgroundTasks, user_id: str = Depends(current_student)):
 
-    session = _session_or_404(request.session_id)
+    session = _session_or_404(request.session_id, user_id)
 
     with session.lock:
         current = session.get_current_question()
@@ -195,7 +208,9 @@ def submit_answer(request: AnswerRequest, background_tasks: BackgroundTasks):
             # Already answered (a retry or a double click): the page moves on to the current state.
             raise HTTPException(status_code=409, detail="This question was already answered.")
 
-        follow_up = session.submit_answer(request.answer, grade_answer)
+        # Only pages that send question_id know how to ask a follow-up; older pages get none.
+        grade = grade_answer if request.question_id is not None else _without_follow_up
+        follow_up = session.submit_answer(request.answer, grade)
         mark = session.pending or session.answers[-1]
         log_event(
             log,
@@ -220,9 +235,9 @@ def submit_answer(request: AnswerRequest, background_tasks: BackgroundTasks):
 
 
 @router.post("/follow-up")
-def submit_follow_up(request: FollowUpRequest, background_tasks: BackgroundTasks):
+def submit_follow_up(request: FollowUpRequest, background_tasks: BackgroundTasks, user_id: str = Depends(current_student)):
 
-    session = _session_or_404(request.session_id)
+    session = _session_or_404(request.session_id, user_id)
 
     with session.lock:
         # Only a reply to the follow-up this server offered, once.
@@ -244,13 +259,10 @@ def submit_follow_up(request: FollowUpRequest, background_tasks: BackgroundTasks
 
 
 @router.get("/evaluation/{session_id}")
-def get_evaluation(session_id: str):
+def get_evaluation(session_id: str, user_id: str = Depends(current_student)):
     # Polled every 2s by the frontend, so deliberately not logged.
 
-    session = session_manager.get_session(session_id)
-
-    if session is None:
-        return {"error": "Session not found"}
+    session = _session_or_404(session_id, user_id)
 
     if session.evaluation is None:
         return {"status": "pending"}

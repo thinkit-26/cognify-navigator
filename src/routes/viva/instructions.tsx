@@ -4,7 +4,6 @@ import { motion } from "framer-motion";
 import Button from "@/components/viva/Button";
 import { Mic, Clock, BrainCircuit, CheckCircle2, ShieldCheck } from "lucide-react";
 import { startViva } from "@/lib/viva/api";
-import { logSessionStart } from "@/lib/viva/log";
 import { useExamLock } from "@/lib/viva/useExamLock";
 import { requireVivaAccess } from "@/lib/viva/guard";
 import { Eyebrow, VivaShell, vivaCard } from "@/components/viva/Shell";
@@ -61,9 +60,7 @@ function InstructionsPage() {
       const session = await startViva(chapters, topics);
 
       localStorage.setItem("sessionId", session.session_id);
-      void logSessionStart(session.session_id, chapters, topics, session.total_questions);
-
-      lockExam();
+      lockExam(); // while the click still allows full screen
       navigate({ to: "/viva/viva" });
     } catch {
       setStarting(false);

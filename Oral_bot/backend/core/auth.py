@@ -1,41 +1,68 @@
-import hashlib
-import hmac
-import os
+"""Who is calling: the student's own Supabase sign-in (Google or email), checked with Supabase.
+
+The browser sends its Supabase access token as "Authorization: Bearer <token>". Supabase confirms it
+and says which user it belongs to; the answer is cached for a few minutes so a viva does not ask
+Supabase on every request. No shared secret with the website is needed."""
+
+import logging
+import threading
 import time
 
-from dotenv import load_dotenv
+import requests
 from fastapi import Header, HTTPException
 
-load_dotenv()
+from core.logging import get_logger, log_event, redact
+from core.supabase import supabase_conf
 
-# Same secret as VIVA_TOKEN_SECRET on the Cloudflare site. Fail at startup, not open.
-TOKEN_SECRET = os.getenv("VIVA_TOKEN_SECRET")
+log = get_logger("auth")
 
-if not TOKEN_SECRET:
-    raise RuntimeError("VIVA_TOKEN_SECRET not found.")
-
-
-def is_valid_token(token: str) -> bool:
-    """Token format "<expiryMs>.<hex HMAC-SHA256(expiryMs)>", issued by src/lib/viva/gate.functions.ts."""
-
-    expiry, dot, signature = token.partition(".")
-
-    if not dot or "." in signature:
-        return False
-
-    if not (expiry.isascii() and expiry.isdigit() and signature.isascii()):
-        return False
-
-    if int(expiry) <= time.time() * 1000:
-        return False
-
-    expected = hmac.new(TOKEN_SECRET.encode(), expiry.encode(), hashlib.sha256).hexdigest()
-
-    return hmac.compare_digest(signature, expected)
+CACHE_SECONDS = 300
+MAX_CACHED = 5000
+_cache: dict[str, tuple[str, float]] = {}
+_lock = threading.Lock()
 
 
-def require_viva_token(authorization: str = Header(default="")):
+def _ask_supabase(token: str) -> str | None:
+    conf = supabase_conf()
+    if not conf:  # main.py refuses to start without it; this only guards other entry points
+        raise HTTPException(status_code=503, detail="Sign-in checks are not configured.")
+    url, key = conf
+    try:
+        response = requests.get(
+            f"{url}/auth/v1/user",
+            headers={"apikey": key, "Authorization": f"Bearer {token}"},
+            timeout=10,
+        )
+    except requests.RequestException as e:
+        log_event(log, "auth_check_failed", level=logging.ERROR, error=redact(str(e)))
+        raise HTTPException(status_code=503, detail="Could not check your sign-in. Try again.")
+    if response.status_code != 200:
+        return None
+    return response.json().get("id")
+
+
+def user_for_token(token: str) -> str | None:
+    now = time.monotonic()
+    with _lock:
+        hit = _cache.get(token)
+    if hit and hit[1] > now:
+        return hit[0]
+
+    user_id = _ask_supabase(token)
+    if user_id:
+        with _lock:
+            if len(_cache) >= MAX_CACHED:
+                _cache.clear()  # shortcut: drop everything rather than track ages; fine at school scale
+            _cache[token] = (user_id, now + CACHE_SECONDS)
+    return user_id
+
+
+def current_student(authorization: str = Header(default="")) -> str:
+    """FastAPI dependency: the signed-in user's id, or 401."""
     scheme, _, token = authorization.partition(" ")
-
-    if scheme.lower() != "bearer" or not is_valid_token(token):
-        raise HTTPException(status_code=401, detail="Missing or invalid access token.")
+    if scheme.lower() != "bearer" or not token or len(token) > 4096:
+        raise HTTPException(status_code=401, detail="Sign in to use the viva.")
+    user_id = user_for_token(token)
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Your sign-in has expired. Sign in again.")
+    return user_id

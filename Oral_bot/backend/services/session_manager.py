@@ -26,6 +26,9 @@ class VivaSession:
         # The marked first answer while its one follow-up question waits for a reply.
         self.pending = None
 
+        # The signed-in Supabase user who started this viva (set by /viva/start).
+        self.user_id = None
+
         # One answer at a time per sitting, so a double click cannot record a question twice.
         self.lock = threading.Lock()
 
@@ -56,6 +59,8 @@ class VivaSession:
             "question_id": question["id"],
             "question": question["question"],
             "topic": question["topic"],
+            "chapter": question.get("chapter"),
+            "question_number": self.current_index + 1,
             "correct_answer": question["answer"],
             "student_answer": answer,
             "status": mark["status"],

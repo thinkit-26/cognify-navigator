@@ -1,66 +1,68 @@
-import hashlib
-import hmac
-import os
-import time
-
-os.environ["VIVA_TOKEN_SECRET"] = "test-secret"
-
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.testclient import TestClient
 
-from core.auth import is_valid_token, require_viva_token
+import core.auth as auth
 
 
-def make_token(expiry_ms: int, secret: str = "test-secret") -> str:
-    expiry = str(expiry_ms)
-    return f"{expiry}." + hmac.new(secret.encode(), expiry.encode(), hashlib.sha256).hexdigest()
+class Resp:
+    def __init__(self, status, data=None):
+        self.status_code, self.data = status, data
+
+    def json(self):
+        return self.data
 
 
 router = APIRouter()
 
 
 @router.get("/protected")
-def protected():
-    return {"ok": True}
+def protected(user_id: str = Depends(auth.current_student)):
+    return {"user": user_id}
 
 
 app = FastAPI()
-app.include_router(router, dependencies=[Depends(require_viva_token)])
+app.include_router(router)
 client = TestClient(app)
-future = int(time.time() * 1000) + 60_000
 
 
-def call(auth):
-    return client.get("/protected", headers={"Authorization": auth} if auth is not None else {})
+def setup(monkeypatch, calls):
+    monkeypatch.setenv("SUPABASE_URL", "http://db")
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "service")
+    auth._cache.clear()
+
+    def get(url, headers, timeout):
+        calls.append((url, headers["Authorization"]))
+        token = headers["Authorization"].removeprefix("Bearer ")
+        return Resp(200, {"id": "student-1"}) if token == "good" else Resp(401, {"msg": "bad jwt"})
+
+    monkeypatch.setattr(auth.requests, "get", get)
 
 
-def test_valid_token_is_accepted():
-    assert call(f"Bearer {make_token(future)}").status_code == 200
+def call(header):
+    return client.get("/protected", headers={"Authorization": header} if header is not None else {})
 
 
-def test_missing_header_is_rejected():
-    assert call(None).status_code == 401
+def test_signed_in_student_is_accepted_and_cached(monkeypatch):
+    calls = []
+    setup(monkeypatch, calls)
+    assert call("Bearer good").json() == {"user": "student-1"}
+    assert call("Bearer good").status_code == 200
+    assert calls == [("http://db/auth/v1/user", "Bearer good")]  # Supabase asked once
 
 
-def test_expired_token_is_rejected():
-    assert call(f"Bearer {make_token(int(time.time() * 1000) - 1)}").status_code == 401
+def test_bad_or_missing_sign_in_is_rejected(monkeypatch):
+    calls = []
+    setup(monkeypatch, calls)
+    for header in [None, "", "Bearer ", "Basic good", "Bearer bad", "Bearer " + "x" * 5000]:
+        assert call(header).status_code == 401, header
+    assert len(calls) == 1  # only the well-formed bad token reached Supabase
 
 
-def test_token_signed_with_another_secret_is_rejected():
-    assert call(f"Bearer {make_token(future, secret='other')}").status_code == 401
+def test_supabase_unreachable_is_503_not_open(monkeypatch):
+    setup(monkeypatch, [])
 
+    def down(*a, **k):
+        raise auth.requests.ConnectionError("down")
 
-def test_tampered_expiry_is_rejected():
-    expiry, signature = make_token(future).split(".")
-    assert call(f"Bearer {int(expiry) + 1}.{signature}").status_code == 401
-
-
-def test_malformed_tokens_are_rejected():
-    for bad in ["Bearer ", "Bearer abc", "Bearer 123.", "Bearer .abc", "Basic xyz", f"Bearer {make_token(future)}.x"]:
-        assert call(bad).status_code == 401, bad
-
-
-def test_non_ascii_digits_do_not_crash():
-    # Not reachable through an HTTP header, but is_valid_token must return False, not raise.
-    assert is_valid_token("²5.abc") is False
-    assert is_valid_token("5.ábc") is False
+    monkeypatch.setattr(auth.requests, "get", down)
+    assert call("Bearer good").status_code == 503
