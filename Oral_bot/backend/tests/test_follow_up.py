@@ -117,3 +117,20 @@ def test_api_follow_up_flow():
     assert c.post("/viva/answer", json={"session_id": sid, "question_id": 2, "answer": ""}).json()["status"] == "completed"
     ev = c.get(f"/viva/evaluation/{sid}").json()["evaluation"]
     assert (ev["overall_score"], ev["correct_count"], ev["questions"][0]["follow_up"]) == (50, 1, GENERIC_FOLLOW_UP)
+
+
+def test_older_pages_without_question_id_never_get_a_follow_up():
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from api.viva import router
+    from services.session_manager import session_manager
+
+    s = _session()
+    session_manager.sessions[s.session_id] = s
+    app = FastAPI()
+    app.include_router(router)
+    r = TestClient(app).post("/viva/answer", json={"session_id": s.session_id,
+                                                   "answer": "equal number atoms element reactant product sides"}).json()
+    assert r["status"] == "running" and r["next_question"]["id"] == 2
+    assert s.answers[0]["status"] == "partially_correct" and s.pending is None

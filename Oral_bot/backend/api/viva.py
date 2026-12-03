@@ -178,6 +178,10 @@ def _next_step(session, session_id: str, background_tasks: BackgroundTasks) -> d
     }
 
 
+def _without_follow_up(question: str, expected: str, answer: str) -> dict:
+    return {**grade_answer(question, expected, answer), "follow_up": None}
+
+
 def _session_or_404(session_id: str):
     session = session_manager.get_session(session_id)
     if session is None:
@@ -201,7 +205,9 @@ def submit_answer(request: AnswerRequest, background_tasks: BackgroundTasks):
             # Already answered (a retry or a double click): the page moves on to the current state.
             raise HTTPException(status_code=409, detail="This question was already answered.")
 
-        follow_up = session.submit_answer(request.answer, grade_answer)
+        # Only pages that send question_id know how to ask a follow-up; older pages get none.
+        grade = grade_answer if request.question_id is not None else _without_follow_up
+        follow_up = session.submit_answer(request.answer, grade)
         mark = session.pending or session.answers[-1]
         log_event(
             log,
