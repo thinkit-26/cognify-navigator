@@ -19,6 +19,13 @@ import "./report.css";
 
 type Answer = Tables<"viva_answers">;
 type MarkChange = Tables<"viva_mark_changes">;
+type Flag = Pick<Tables<"viva_flags">, "session_id" | "kind" | "question_number" | "detail" | "at">;
+
+const FLAG_TEXT: Record<string, string> = {
+  tab_hidden: "left the viva tab",
+  left_fullscreen: "left full screen",
+  paste: "pasted text",
+};
 type ChangeMark = (a: Answer, score: number, reason: string) => Promise<string | null>;
 type Profile = { full_name: string; class_level: string | null };
 
@@ -130,20 +137,42 @@ function MarkEditor({ a, onSave }: { a: Answer; onSave: ChangeMark }) {
   );
 }
 
-function Attempt({ s, answers, onOpen, onChangeMark }: { s: Session; answers: Answer[] | undefined; onOpen: () => void; onChangeMark?: ChangeMark }) {
+function Attempt({ s, answers, onOpen, onChangeMark, flags }: {
+  s: Session;
+  answers: Answer[] | undefined;
+  onOpen: () => void;
+  onChangeMark?: ChangeMark;
+  flags?: Flag[];
+}) {
   const score = s.overall_score != null ? Number(s.overall_score) : null;
   return (
     <details onToggle={(e) => (e.currentTarget as HTMLDetailsElement).open && onOpen()}>
       <summary>
         <span className="grow">
           <span className="name" title={paperName(s)}>{paperName(s)}</span>
-          <small>{s.status === "completed" ? `${s.correct_count ?? 0} of ${s.total_questions ?? "?"} correct` : "In progress"}</small>
+          <small>
+            {s.status === "completed" ? `${s.correct_count ?? 0} of ${s.total_questions ?? "?"} correct` : "In progress"}
+            {flags?.length ? <span style={{ color: "var(--bad)" }}> · {flags.length} integrity flag{flags.length === 1 ? "" : "s"}</span> : null}
+          </small>
         </span>
         <span className="when">{day(s.started_at)}<small>{clock(s.started_at)}</small></span>
         <b className="mono" style={{ color: score == null ? "var(--faint)" : scoreColor(score) }}>{score == null ? "-" : pct(score)}</b>
       </summary>
       <div style={{ paddingBottom: 12 }}>
         {s.overall_feedback && <p className="q">{s.overall_feedback}</p>}
+        {!!flags?.length && (
+          <div className="q">
+            <p><b>Integrity flags</b> (notes, not penalties)</p>
+            <ul className="log">
+              {flags.map((f, i) => (
+                <li key={i}>
+                  {f.question_number ? `Q${f.question_number}: ` : ""}{FLAG_TEXT[f.kind] ?? f.kind}{f.detail ? ` (${f.detail})` : ""}
+                  <small>{clock(f.at)}</small>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {!answers && <p className="empty">Loading answers...</p>}
         {answers?.length === 0 && <p className="empty">No answers saved for this attempt.</p>}
         {answers?.map((a) => (
@@ -177,7 +206,7 @@ function Attempt({ s, answers, onOpen, onChangeMark }: { s: Session; answers: An
   );
 }
 
-function StudentView({ name, classAvg, sessions, slim, loadAnswers, cache, onChangeMark }: {
+function StudentView({ name, classAvg, sessions, slim, loadAnswers, cache, onChangeMark, flags }: {
   name: string | null;
   classAvg: number | null;
   sessions: Session[];
@@ -185,6 +214,7 @@ function StudentView({ name, classAvg, sessions, slim, loadAnswers, cache, onCha
   loadAnswers: (sessionId: string) => void;
   cache: Record<string, Answer[]>;
   onChangeMark?: ChangeMark;
+  flags?: Record<string, Flag[]>;
 }) {
   const r = useMemo(() => buildStudentReport(sessions, slim), [sessions, slim]);
   const attempts = [...sessions].sort((a, b) => b.started_at.localeCompare(a.started_at));
@@ -231,7 +261,7 @@ function StudentView({ name, classAvg, sessions, slim, loadAnswers, cache, onCha
         <Card title="Attempts">
           {attempts.length === 0 && <p className="empty">No attempts yet.</p>}
           {attempts.map((s) => (
-            <Attempt key={s.id} s={s} answers={cache[s.session_id]} onOpen={() => loadAnswers(s.session_id)} onChangeMark={onChangeMark} />
+            <Attempt key={s.id} s={s} answers={cache[s.session_id]} onOpen={() => loadAnswers(s.session_id)} onChangeMark={onChangeMark} flags={flags?.[s.session_id]} />
           ))}
         </Card>
       </div>
@@ -329,6 +359,7 @@ export function VivaReportDashboard({ mode }: { mode: "student" | "admin" }) {
   const [error, setError] = useState("");
   const [pdfBusy, setPdfBusy] = useState(false);
   const [changes, setChanges] = useState<MarkChange[]>([]);
+  const [flags, setFlags] = useState<Record<string, Flag[]>>({});
 
   useEffect(() => {
     (async () => {
@@ -352,6 +383,17 @@ export function VivaReportDashboard({ mode }: { mode: "student" | "admin" }) {
           ? supabase.from("viva_answers").select("id, session_id, user_id, topic, is_correct").in("session_id", data.map((s) => s.session_id)).limit(5000)
           : Promise.resolve({ data: [] as SlimAnswer[] }),
       ]);
+      if (mode === "admin" && data?.length) {
+        const { data: f } = await supabase
+          .from("viva_flags")
+          .select("session_id, kind, question_number, detail, at")
+          .in("session_id", data.map((s) => s.session_id))
+          .order("at", { ascending: true })
+          .limit(5000);
+        const bySession: Record<string, Flag[]> = {};
+        for (const row of f ?? []) (bySession[row.session_id] ??= []).push(row);
+        setFlags(bySession);
+      }
       const map = Object.fromEntries((profs.data ?? []).map((p) => [p.id, { full_name: p.full_name, class_level: p.class_level }]));
       setNames(map);
       setSlim((ans.data ?? []) as SlimAnswer[]);
@@ -462,6 +504,7 @@ export function VivaReportDashboard({ mode }: { mode: "student" | "admin" }) {
           loadAnswers={loadAnswers}
           cache={cache}
           onChangeMark={mode === "admin" ? changeMark : undefined}
+          flags={mode === "admin" ? flags : undefined}
         />
       ))}
     </div>

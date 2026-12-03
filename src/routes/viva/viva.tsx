@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import Button from "@/components/viva/Button";
 import MicrophoneContainer, { RecordingPhase } from "@/components/viva/MicrophoneContainer";
 import { getQuestion, submitAnswer, submitFollowUp } from "@/lib/viva/api";
-import { logAnswer } from "@/lib/viva/log";
+import { logAnswer, logFlag, type FlagKind } from "@/lib/viva/log";
 import { speak } from "@/lib/viva/speech";
 import {
   beginResponse,
@@ -116,6 +116,29 @@ function VivaPage() {
   useEffect(() => {
     if (sessionId) loadQuestion();
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId]);
+
+  // Integrity flags for the teacher (not penalties): leaving the tab, leaving full screen, pasting.
+  const questionNumberRef = useRef(1);
+  questionNumberRef.current = questionNumber;
+  useEffect(() => {
+    if (!sessionId) return;
+    let sent = 0;
+    const flag = (kind: FlagKind, detail?: string) => {
+      if (sent++ < 200) void logFlag(sessionId, kind, questionNumberRef.current, detail);
+    };
+    const onVisibility = () => document.visibilityState === "hidden" && flag("tab_hidden");
+    const onFullscreen = () => !document.fullscreenElement && flag("left_fullscreen");
+    // Only the length is kept, never the pasted text.
+    const onPaste = (e: ClipboardEvent) => flag("paste", `${e.clipboardData?.getData("text").length ?? 0} characters`);
+    document.addEventListener("visibilitychange", onVisibility);
+    document.addEventListener("fullscreenchange", onFullscreen);
+    document.addEventListener("paste", onPaste);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      document.removeEventListener("fullscreenchange", onFullscreen);
+      document.removeEventListener("paste", onPaste);
+    };
   }, [sessionId]);
 
   // Read the question (or follow-up) aloud each time a reading phase starts.
