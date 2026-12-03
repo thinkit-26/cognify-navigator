@@ -20,7 +20,12 @@ export interface QuestionResult {
   student_answer: string;
   score: number;
   is_correct: boolean;
+  status?: "correct" | "partially_correct" | "incorrect";
   feedback: string;
+  grader?: "llm" | "keywords" | "rules";
+  follow_up?: string | null;
+  follow_up_answer?: string | null;
+  score_before_follow_up?: number | null;
 }
 
 export interface Evaluation {
@@ -28,6 +33,5 @@ export interface Evaluation {
   overall_feedback: string;
   total_questions: number;
   correct_count: number;
-  accuracy_of_correct: number;
   questions: QuestionResult[];
 }

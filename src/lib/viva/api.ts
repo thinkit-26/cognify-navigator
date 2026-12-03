@@ -91,29 +91,29 @@ export async function getQuestion(sessionId: string) {
   return response.json();
 }
 
-export async function submitAnswer(
-  sessionId: string,
-  answer: string
-) {
-  const response = await timedFetch(
-    `${API_BASE}/viva/answer`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        session_id: sessionId,
-        answer,
-      }),
-    }
-  );
+async function postAnswer(path: string, body: object) {
+  const response = await timedFetch(`${API_BASE}/viva/${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+  // The server already has this answer (a retry after a lost response): reload where the sitting is.
+  if (response.status === 409) return { status: "already_answered" as const };
 
   if (!response.ok) {
     throw new Error(`Unable to submit answer (${response.status})`);
   }
 
   return response.json();
+}
+
+export function submitAnswer(sessionId: string, questionId: number, answer: string) {
+  return postAnswer("answer", { session_id: sessionId, question_id: questionId, answer });
+}
+
+export function submitFollowUp(sessionId: string, questionId: number, reply: string) {
+  return postAnswer("follow-up", { session_id: sessionId, question_id: questionId, reply });
 }
 
 export async function transcribeAudio(blob: Blob, responseId?: string): Promise<string> {

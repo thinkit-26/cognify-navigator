@@ -11,4 +11,12 @@ class VivaRequest(BaseModel):
 
 class AnswerRequest(BaseModel):
     session_id: str
-    answer: str
+    answer: str = Field(max_length=5000)
+    # The question this answers. Lets the server refuse a repeat instead of filing it under the next one.
+    question_id: int | None = None
+
+
+class FollowUpRequest(BaseModel):
+    session_id: str
+    question_id: int
+    reply: str = Field(max_length=5000)
