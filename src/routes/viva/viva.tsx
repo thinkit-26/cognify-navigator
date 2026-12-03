@@ -50,6 +50,9 @@ function VivaPage() {
 
   const [transcript, setTranscript] = useState("");
   const transcriptRef = useRef("");
+  // Typed instead of (or as well as) speaking. Typed text wins over the transcript.
+  const [typed, setTyped] = useState("");
+  const typedRef = useRef("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -70,6 +73,8 @@ function VivaPage() {
   function resetToReading(questionText: string) {
     setTranscript("");
     transcriptRef.current = "";
+    setTyped("");
+    typedRef.current = "";
     setPhase("reading");
     setTimeLeft(computeReadingTime(questionText));
   }
@@ -157,8 +162,10 @@ function VivaPage() {
   async function handleTranscriptionDone() {
     if (!sessionId || !question || isSubmitting) return;
 
+    const spoken = typedRef.current.trim() || transcriptRef.current.trim();
+
     // An empty reply to a follow-up just keeps the first mark, so it is not asked again.
-    if (!followUp && !transcriptRef.current.trim() && emptyRetriedFor.current !== questionNumber) {
+    if (!followUp && !spoken && emptyRetriedFor.current !== questionNumber) {
       emptyRetriedFor.current = questionNumber;
       setNotice("We couldn't hear your answer. Check your microphone and try again.");
       handleTranscriptionFailed();
@@ -166,7 +173,6 @@ function VivaPage() {
     }
     setIsSubmitting(true);
 
-    const spoken = transcriptRef.current.trim();
     const answerToSubmit = followUp ? spoken : spoken || "No answer recorded";
 
     try {
@@ -223,6 +229,11 @@ function VivaPage() {
   // and return to reading so the student answers again instead of sitting on a
   // permanently disabled "Processing" screen.
   function handleTranscriptionFailed() {
+    // The audio could not be transcribed, but a typed answer does not need it.
+    if (typedRef.current.trim()) {
+      void handleTranscriptionDone();
+      return;
+    }
     endResponse();
     if (sessionId && question) {
       beginQuestionLog(question, questionNumber);
@@ -311,6 +322,23 @@ function VivaPage() {
             onTranscriptionDone={handleTranscriptionDone}
             onTranscriptionFailed={handleTranscriptionFailed}
           />
+          <label className="mx-auto mt-4 block w-full max-w-2xl">
+            <span className="text-xs font-extrabold tracking-widest text-navy/50 dark:text-cream/50">
+              OR TYPE YOUR ANSWER
+            </span>
+            <textarea
+              value={typed}
+              onChange={(e) => {
+                setTyped(e.target.value);
+                typedRef.current = e.target.value;
+              }}
+              disabled={phase !== "recording"}
+              maxLength={2000}
+              rows={3}
+              placeholder={phase === "recording" ? "Type here if you can't speak. Typed text is used instead of speech." : "You can type once the timer starts."}
+              className="mt-2 w-full resize-y rounded-2xl border border-border bg-background p-4 text-navy outline-none focus:border-orange disabled:opacity-50 dark:text-cream"
+            />
+          </label>
         </div>
       </motion.div>
 
