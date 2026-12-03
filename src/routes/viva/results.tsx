@@ -53,11 +53,6 @@ function ResultsPage() {
           return;
         }
 
-        if (data.evaluation?.error) {
-          setError(data.evaluation.error);
-          return;
-        }
-
         setEvaluation(data.evaluation);
         unlockExam();
       } catch (err) {

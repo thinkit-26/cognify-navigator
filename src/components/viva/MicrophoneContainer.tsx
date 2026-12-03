@@ -7,7 +7,6 @@ import { transcribeAudio } from "@/lib/viva/api";
 import { liveTranscriptSupported, startLiveTranscript } from "@/lib/viva/liveTranscript";
 import {
   abortResponse,
-  currentResponseId,
   noteBlob,
   noteRecordingStart,
   noteRecordingStartFailed,
@@ -59,7 +58,7 @@ export default function MicrophoneContainer({
       noteBlob(blob.size);
 
       try {
-        const text = await transcribeAudio(blob, currentResponseId() ?? undefined);
+        const text = await transcribeAudio(blob);
         noteTranscribe(text.trim() ? "ok" : "empty", text);
         const answer = text.trim() ? text : liveRef.current;
         setTranscript(answer);
