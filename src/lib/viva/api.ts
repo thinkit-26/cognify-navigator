@@ -1,26 +1,31 @@
+import { supabase } from "@/integrations/supabase/client";
+
 export const API_BASE =
   (import.meta.env.VITE_ORALBOT_BACKEND as string | undefined) ??
   (import.meta.env.DEV ? "http://127.0.0.1:8000" : "https://api.cognifyinstitute.com");
 
 const TIMEOUT_MS = 30_000;
 
-export const VIVA_TOKEN_KEY = "cognify_viva_token";
-
 async function timedFetch(url: string, init?: RequestInit): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
   const headers = new Headers(init?.headers);
-  // /chapters and /topics stay open, so no token (and no extra CORS preflight) for them.
+  // /chapters and /topics stay open, so no sign-in (and no extra CORS preflight) for them.
+  // Everything else carries the student's Supabase sign-in, which the backend checks with Supabase.
   const needsToken = url.startsWith(`${API_BASE}/viva/`) || url.startsWith(`${API_BASE}/transcribe`);
-  const token = needsToken && typeof window !== "undefined" ? sessionStorage.getItem(VIVA_TOKEN_KEY) : null;
-  if (token) headers.set("Authorization", `Bearer ${token}`);
+  if (needsToken && typeof window !== "undefined") {
+    // getSession refreshes an expired access token first.
+    const { data } = await supabase.auth.getSession();
+    if (data.session) headers.set("Authorization", `Bearer ${data.session.access_token}`);
+  }
 
   try {
     const response = await fetch(url, { ...init, headers, signal: controller.signal });
     if (needsToken && response.status === 401 && typeof window !== "undefined") {
-      // Token expired or missing: send the student back to enter the code again.
-      sessionStorage.removeItem(VIVA_TOKEN_KEY);
+      // The backend did not accept the sign-in: sign out here too (so the gate does not send the
+      // student straight back) and ask them to sign in again.
+      await supabase.auth.signOut();
       window.location.assign("/viva/gate");
     }
     return response;

@@ -1,6 +1,5 @@
 import os
 
-os.environ.setdefault("VIVA_TOKEN_SECRET", "test-secret")
 os.environ.setdefault("GEMINI_API_KEY", "x")
 os.environ.setdefault("DEEPGRAM_API_KEY", "x")
 

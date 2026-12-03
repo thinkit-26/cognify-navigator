@@ -26,7 +26,7 @@ class VivaSession:
         # The marked first answer while its one follow-up question waits for a reply.
         self.pending = None
 
-        # The Supabase user who started this viva, looked up once when the first answer is saved.
+        # The signed-in Supabase user who started this viva (set by /viva/start).
         self.user_id = None
 
         # One answer at a time per sitting, so a double click cannot record a question twice.

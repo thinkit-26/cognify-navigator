@@ -1,7 +1,5 @@
 import os
 
-os.environ.setdefault("VIVA_TOKEN_SECRET", "test-secret")
-
 import core.results as results
 from services.session_manager import VivaSession
 
@@ -18,15 +16,11 @@ class Resp:
             raise RuntimeError(f"HTTP {self.status_code}")
 
 
-def setup(monkeypatch, calls, owner_rows=({"user_id": "student-1"},), fail_posts=0):
+def setup(monkeypatch, calls, fail_posts=0):
     monkeypatch.setenv("SUPABASE_URL", "http://db")
     monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "service")
     monkeypatch.setattr(results.time, "sleep", lambda s: None)
     left = {"fail": fail_posts}
-
-    def get(url, params, headers, timeout):
-        calls.append(("GET", url, params))
-        return Resp(list(owner_rows))
 
     def post(url, params, json, headers, timeout):
         calls.append(("POST", url, json))
@@ -39,7 +33,6 @@ def setup(monkeypatch, calls, owner_rows=({"user_id": "student-1"},), fail_posts
         calls.append(("PATCH", url, params, json))
         return Resp()
 
-    monkeypatch.setattr(results.requests, "get", get)
     monkeypatch.setattr(results.requests, "post", post)
     monkeypatch.setattr(results.requests, "patch", patch)
 
@@ -49,26 +42,29 @@ RECORD = {"question_id": 7, "question_number": 2, "question": "Q", "topic": "T",
           "follow_up": "Why?", "follow_up_answer": "", "score_before_follow_up": None}
 
 
-def test_answer_saved_with_owner_and_marks(monkeypatch):
+def _session():
+    s = VivaSession([{"id": 1}])
+    s.user_id = "student-1"
+    return s
+
+
+def test_start_creates_the_attempt_for_the_student(monkeypatch):
+    calls = []
+    setup(monkeypatch, calls)
+    s = _session()
+    results.save_start(s, [1], ["T"])
+    (_, url, row), = calls
+    assert url.endswith("/viva_sessions") and row["user_id"] == "student-1" and row["total_questions"] == 1
+
+
+def test_answer_saved_with_marks_and_retried(monkeypatch):
     calls = []
     setup(monkeypatch, calls, fail_posts=1)
-    s = VivaSession([])
-    results.save_answer(s, RECORD)
-    results.save_answer(s, {**RECORD, "question_id": 8})
-    gets = [c for c in calls if c[0] == "GET"]
-    posts = [c for c in calls if c[0] == "POST"]
-    assert len(gets) == 1  # owner looked up once, then cached
-    assert len(posts) == 3  # one retry after a 503
-    row = posts[0][2]
+    results.save_answer(_session(), RECORD)
+    assert len(calls) == 2  # one retry after a 503
+    row = calls[-1][2]
     assert row["user_id"] == "student-1" and row["score"] == 5 and row["is_correct"] is False
     assert row["follow_up_question"] == "Why?" and row["question_number"] == 2
-
-
-def test_nothing_saved_without_the_students_session_row(monkeypatch):
-    calls = []
-    setup(monkeypatch, calls, owner_rows=())
-    results.save_answer(VivaSession([]), RECORD)
-    assert not [c for c in calls if c[0] == "POST"]
 
 
 def test_result_marks_attempt_completed(monkeypatch):

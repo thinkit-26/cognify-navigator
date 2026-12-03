@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, Eye, EyeOff, Lock, Mail, User, AudioLines, ClipboardCheck, LineChart } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { ensureVivaToken } from "@/lib/viva/guard";
 import Button from "@/components/viva/Button";
 import { LogoFull } from "@/components/Logo";
 import { Astronaut, Rocket, Star } from "@/components/Doodles";
@@ -40,7 +39,6 @@ function VivaLogin() {
   }, [navigate]);
 
   const enter = async () => {
-    await ensureVivaToken();
     navigate({ to: "/viva/select" });
   };
 
