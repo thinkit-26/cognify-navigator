@@ -24,7 +24,7 @@ function InstructionsPage() {
 
   const rules = [
     { icon: <Mic className="h-6 w-6" />, text: "Allow microphone access when prompted. Recording starts automatically for each question." },
-    { icon: <Clock className="h-6 w-6" />, text: "You'll get a few seconds to read each question before recording begins." },
+    { icon: <Clock className="h-6 w-6" />, text: "Each question is read aloud, then recording begins." },
     { icon: <BrainCircuit className="h-6 w-6" />, text: "You have up to 45 seconds to answer. Click Next when you're done, or it advances automatically." },
     { icon: <CheckCircle2 className="h-6 w-6" />, text: "Speak clearly. Your responses are evaluated automatically." },
   ];

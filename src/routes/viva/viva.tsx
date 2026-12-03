@@ -5,6 +5,7 @@ import Button from "@/components/viva/Button";
 import MicrophoneContainer, { RecordingPhase } from "@/components/viva/MicrophoneContainer";
 import { getQuestion, submitAnswer, submitFollowUp } from "@/lib/viva/api";
 import { logAnswer } from "@/lib/viva/log";
+import { speak } from "@/lib/viva/speech";
 import {
   beginResponse,
   endResponse,
@@ -57,6 +58,9 @@ function VivaPage() {
   const [notice, setNotice] = useState<string | null>(null);
   // The server's one follow-up question for a partly right answer. The reply goes to /viva/follow-up.
   const [followUp, setFollowUp] = useState<string | null>(null);
+  // True while the question is read aloud; recording waits for it so the mic never hears the bot.
+  const [speaking, setSpeaking] = useState(false);
+  const voiceWarned = useRef(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -109,12 +113,27 @@ function VivaPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId]);
 
+  // Read the question (or follow-up) aloud each time a reading phase starts.
+  const spokenText = followUp ?? question?.question;
+  useEffect(() => {
+    if (phase !== "reading" || !spokenText) return;
+    setSpeaking(true);
+    return speak(spokenText, (spoke) => {
+      setSpeaking(false);
+      if (!spoke && !voiceWarned.current) {
+        voiceWarned.current = true;
+        setNotice("This browser can't read questions aloud, so please read each one on screen.");
+      }
+    });
+  }, [phase, spokenText, question?.id]);
+
   // Master countdown — advances phase automatically when it hits 0
   useEffect(() => {
     if (phase === "processing") return;
 
     if (timeLeft <= 0) {
       if (phase === "reading") {
+        if (speaking) return; // still reading the question aloud
         setPhase("recording");
         setTimeLeft(ANSWER_TIME);
       } else if (phase === "recording") {
@@ -128,7 +147,7 @@ function VivaPage() {
 
     const timer = setTimeout(() => setTimeLeft((t) => t - 1), 1000);
     return () => clearTimeout(timer);
-  }, [timeLeft, phase]);
+  }, [timeLeft, phase, speaking]);
 
   function handleTranscriptChange(text: string) {
     setTranscript(text);
@@ -279,7 +298,7 @@ function VivaPage() {
             <div className="text-center">
               <div className="font-mono text-3xl font-black text-navy dark:text-cream">{formatTime(timeLeft)}</div>
               <div className="text-[10px] font-extrabold tracking-widest text-navy/50 dark:text-cream/50">
-                {phase === "reading" ? "READING" : "LEFT"}
+                {phase === "reading" ? (speaking ? "SPEAKING" : "READING") : "LEFT"}
               </div>
             </div>
           </div>
