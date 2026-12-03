@@ -4,7 +4,7 @@ import type { Tables } from "@/integrations/supabase/types";
 // the rows, so it can be checked on its own.
 
 export type Session = Tables<"viva_sessions">;
-export type SlimAnswer = Pick<Tables<"viva_answers">, "session_id" | "user_id" | "topic" | "is_correct">;
+export type SlimAnswer = Pick<Tables<"viva_answers">, "id" | "session_id" | "user_id" | "topic" | "is_correct">;
 
 export const PASS_MARK = 60;
 export const WEAK_TOPIC_BELOW = 60;
