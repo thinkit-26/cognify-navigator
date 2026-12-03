@@ -212,6 +212,36 @@ export type Database = {
         }
         Relationships: []
       }
+      viva_flags: {
+        Row: {
+          at: string
+          detail: string | null
+          id: number
+          kind: string
+          question_number: number | null
+          session_id: string
+          user_id: string
+        }
+        Insert: {
+          at?: string
+          detail?: string | null
+          id?: never
+          kind: string
+          question_number?: number | null
+          session_id: string
+          user_id: string
+        }
+        Update: {
+          at?: string
+          detail?: string | null
+          id?: never
+          kind?: string
+          question_number?: number | null
+          session_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       viva_mark_changes: {
         Row: {
           answer_id: string
