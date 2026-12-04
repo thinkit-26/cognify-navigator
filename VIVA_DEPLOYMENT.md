@@ -1,8 +1,7 @@
 # AI Oral Viva — Deployment Guide
 
 The AI Oral Viva runs entirely inside this website on Cloudflare. Merging to `main` deploys it;
-there is no separate backend server any more. (The old Python backend in `Oral_bot/backend` is no
-longer used by the site.)
+there is no separate backend server any more.
 
 | Piece | Where |
 |---|---|
