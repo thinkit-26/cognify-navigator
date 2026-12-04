@@ -71,6 +71,35 @@
 .vr .grid { display: grid; gap: 14px; }
 .vr .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 14px; }
 .vr .two { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 14px; }
+/* Student view: one card per row; long lists scroll inside their card. */
+.vr .stack { display: grid; gap: 14px; margin-top: 14px; }
+.vr .scroll { position: relative; overflow-y: auto; scrollbar-width: thin; padding-right: 16px; }
+.vr .more { margin: 8px 0 0; font: 400 11px var(--mono); color: var(--faint); }
+/* Score trend: hover zones, guide line and the score box. */
+/* On a phone the chart keeps a readable size and scrolls sideways. */
+.vr .trend-scroll { overflow-x: auto; scrollbar-width: thin; }
+.vr .trend { position: relative; min-width: 880px; }
+.vr .hit { fill: transparent; cursor: pointer; outline: none; }
+.vr .guide { stroke: var(--faint); stroke-width: 1; stroke-dasharray: 3 3; }
+.vr .tip {
+  position: absolute;
+  z-index: 2;
+  transform: translate(-50%, calc(-100% - 12px));
+  display: grid;
+  gap: 2px;
+  max-width: 260px;
+  padding: 7px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(31, 35, 40, 0.1);
+  font-size: 12px;
+  pointer-events: none;
+}
+.vr .tip.below { transform: translate(-50%, 14px); }
+.vr .tip b { font: 600 15px var(--mono); }
+.vr .tip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vr .tip small { font: 400 10px var(--mono); color: var(--soft); }
 
 .vr .card {
   background: var(--card);
