@@ -2,8 +2,6 @@
 // attendance marking, and scheduled classes. Survives reloads in cheat-mode.
 import { useEffect, useState } from "react";
 
-const NOTES_KEY = "cognify_student_notes_v1";
-const METRICS_KEY = "cognify_student_metrics_v1";
 const ATT_KEY = "cognify_attendance_v1";
 const CLASSES_KEY = "cognify_classes_v1";
 const NOTICES_KEY = "cognify_notices_v1";
