@@ -4,8 +4,10 @@ import type { Tables } from "@/integrations/supabase/types";
 import { downloadVivaReport } from "@/lib/viva/report";
 import {
   PASS_MARK,
+  WEAK_TOPIC_BELOW,
   buildClassReport,
   buildStudentReport,
+  flagSummary,
   monotonePath,
   VERDICT_TEXT,
   followUpOutcome,
@@ -353,14 +355,17 @@ function StudentView({ name, classAvg, sessions, slim, loadAnswers, cache, onCha
   );
 }
 
-function ClassView({ sessions, slim, names, pick, changes }: {
+function ClassView({ sessions, slim, names, pick, changes, flags }: {
   sessions: Session[];
   slim: SlimAnswer[];
   names: Record<string, Profile>;
   pick: (id: string) => void;
   changes: MarkChange[];
+  flags: Record<string, Flag[]>;
 }) {
   const c = useMemo(() => buildClassReport(sessions, slim), [sessions, slim]);
+  const flagged = useMemo(() => flagSummary(sessions, flags), [sessions, flags]);
+  const nameOf = (id: string) => names[id]?.full_name || "Unnamed student";
   const max = Math.max(1, ...c.bands);
   const medals = ["m1", "m2", "m3"];
   return (
@@ -387,16 +392,53 @@ function ClassView({ sessions, slim, names, pick, changes }: {
         </Card>
         <Card title="Where the class struggles">
           {c.struggling.length ? (
-            <div className="bars">
-              {c.struggling.slice(0, 6).map((t) => (
+            <ScrollList className="bars">
+              {c.struggling.map((t) => (
                 <div className="row" key={t.topic}>
                   <span className="name" title={niceTopic(t.topic)}>{niceTopic(t.topic)}</span>
                   <b style={{ color: scoreColor(t.accuracy) }}>{pct(t.accuracy)}</b>
                   <div className="track"><div className="fill" style={{ ["--w" as string]: `${t.accuracy}%`, background: scoreColor(t.accuracy) }} /></div>
+                  {/* Who is below the line on this topic; a name opens that student's report. */}
+                  <details className="who">
+                    <summary>{t.weak.length} of {t.students} student{t.students === 1 ? "" : "s"} under {WEAK_TOPIC_BELOW}%</summary>
+                    <span className="names">
+                      {t.weak.map((id) => (
+                        <button type="button" key={id} onClick={() => pick(id)}>{nameOf(id)}</button>
+                      ))}
+                    </span>
+                  </details>
                 </div>
               ))}
-            </div>
+            </ScrollList>
           ) : <p className="empty">No topic is under {PASS_MARK}% yet.</p>}
+        </Card>
+      </div>
+      <div style={{ marginTop: 14 }}>
+        <Card title="Integrity flags">
+          <p className="sub-note">
+            Notes, not penalties: leaving the viva tab, leaving full screen, or pasting text. {flagged.length} of {c.students} student
+            {c.students === 1 ? "" : "s"} {flagged.length === 1 ? "has" : "have"} any.
+          </p>
+          {flagged.length === 0 ? (
+            <p className="empty">No integrity flags yet.</p>
+          ) : (
+            <ScrollList className="flags">
+              {flagged.map((f) => (
+                <div className="flag" key={f.userId}>
+                  <button type="button" onClick={() => pick(f.userId)}>{nameOf(f.userId)}</button>
+                  <span className="mono" style={{ color: "var(--soft)" }}>
+                    {f.flaggedVivas} of {f.vivas} viva{f.vivas === 1 ? "" : "s"} · last {day(f.last)}
+                  </span>
+                  <b className="mono" style={{ color: "var(--bad)" }} title="Flags in all">{f.total}</b>
+                  <span className="kinds">
+                    {Object.entries(f.kinds).map(([kind, n]) => (
+                      <span key={kind} className="kind">{n} × {FLAG_TEXT[kind] ?? kind}</span>
+                    ))}
+                  </span>
+                </div>
+              ))}
+            </ScrollList>
+          )}
         </Card>
       </div>
       <div style={{ marginTop: 14 }}>
@@ -578,7 +620,7 @@ export function VivaReportDashboard({ mode }: { mode: "student" | "admin" }) {
       {error && <p className="empty" style={{ color: "var(--bad)" }}>{error}</p>}
       {!error && sessions === null && <p className="empty">Loading results...</p>}
       {sessions && (mode === "admin" || me) && (mode === "admin" && !userId ? (
-        <ClassView sessions={sessions} slim={slim} names={names} pick={setSel} changes={changes} />
+        <ClassView sessions={sessions} slim={slim} names={names} pick={setSel} changes={changes} flags={flags} />
       ) : (
         <StudentView
           name={shownName}
