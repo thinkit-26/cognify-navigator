@@ -224,3 +224,7 @@
 .vr .flag button:hover { text-decoration: underline; }
 .vr .flag .kinds { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
 .vr .kind { padding: 2px 8px; border-radius: 99px; background: rgba(209, 36, 47, 0.08); color: var(--bad); font: 400 11px var(--mono); }
+
+/* Student's "Fix it first": start a practice viva on the weakest topics. */
+.vr .practice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--soft); }
+.vr .practice p { flex-basis: 100%; margin: 0; color: var(--bad); }
