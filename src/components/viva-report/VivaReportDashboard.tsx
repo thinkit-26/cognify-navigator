@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Children, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { downloadVivaReport } from "@/lib/viva/report";
@@ -61,13 +61,59 @@ function Stat({ value, label, color }: { value: string | number; label: string; 
   );
 }
 
+/** Shows `rows` entries; the rest scroll inside the list. Heights are measured, so rows may differ. */
+function ScrollList({ children, rows = 4, className = "" }: { children: ReactNode; rows?: number; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [max, setMax] = useState<number>();
+  const count = Children.count(children);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const kids = ref.current?.children as HTMLCollectionOf<HTMLElement> | undefined;
+      setMax(kids && kids.length > rows ? kids[rows].offsetTop - kids[0].offsetTop : undefined);
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [count, rows]);
+  return (
+    <>
+      <div ref={ref} className={`scroll ${className}`} style={max ? { maxHeight: max } : undefined}>
+        {children}
+      </div>
+      {count > rows && <p className="more">Scroll for {count - rows} more</p>}
+    </>
+  );
+}
+
+// First topic plus how many more, wrapped onto two lines that fit under its point; the full name is in the hover box.
+function topicLines(topic: string, max: number): string[] {
+  const [first, ...rest] = topic.split(", ");
+  const words = (rest.length ? `${first} +${rest.length}` : first).split(" ");
+  const lines = [""];
+  for (const w of words) {
+    const cur = lines[lines.length - 1];
+    if (!cur || `${cur} ${w}`.length <= max) lines[lines.length - 1] = cur ? `${cur} ${w}` : w;
+    else lines.push(w);
+  }
+  const out = lines.slice(0, 2).map((l) => (l.length > max ? `${l.slice(0, max - 1)}…` : l));
+  if (lines.length > 2 && !out[1].endsWith("…")) out[1] = `${out[1].slice(0, max - 1)}…`;
+  return out;
+}
+
 function TrendChart({ trend }: { trend: StudentReport["trend"] }) {
-  const W = 560, H = 190, L = 30, R = 12, T = 12, B = 26;
-  const x = (i: number) => (trend.length === 1 ? (L + W - R) / 2 : L + 10 + (i * (W - L - R - 20)) / (trend.length - 1));
+  const [hover, setHover] = useState<number | null>(null);
+  const W = 1000, H = 250, L = 30, R = 12, T = 14, B = 40;
+  const PAD = 50; // room for the first and last topic labels
+  const step = trend.length > 1 ? (W - L - R - 2 * PAD) / (trend.length - 1) : W - L - R;
+  const x = (i: number) => (trend.length === 1 ? (L + W - R) / 2 : L + PAD + i * step);
   const y = (v: number) => H - B - (v / 100) * (H - B - T);
   const pts = trend.map((t, i) => ({ x: x(i), y: y(t.score) }));
+  const maxChars = Math.max(6, Math.floor(step / 6.4));
+  const h = hover == null ? null : trend[hover];
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Score trend over the last viva attempts">
+    <div className="trend-scroll">
+    <div className="trend" onMouseLeave={() => setHover(null)}>
+    <svg viewBox={`0 0 ${W} ${H}`} role="group" aria-label="Score trend over the last viva attempts, by topic">
       {[0, 25, 50, 75, 100].map((g) => (
         <g key={g}>
           <line className="grid-l" x1={L} x2={W - R} y1={y(g)} y2={y(g)} />
@@ -76,18 +122,51 @@ function TrendChart({ trend }: { trend: StudentReport["trend"] }) {
       ))}
       <line className="pass" x1={L} x2={W - R} y1={y(PASS_MARK)} y2={y(PASS_MARK)} />
       <text className="axis" x={W - R} y={y(PASS_MARK) - 4} textAnchor="end" style={{ fill: "var(--good)" }}>PASS {PASS_MARK}</text>
+      {hover != null && <line className="guide" x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} />}
       <g className="reveal">
         <path className="line" d={monotonePath(pts)} />
         {trend.map((t, i) => (
-          <circle key={t.id} className="dot" cx={pts[i].x} cy={pts[i].y} r={4.5} fill={scoreColor(t.score)} stroke="#fff" strokeWidth={2}>
-            <title>{`${t.label}: ${Math.round(t.score)}%`}</title>
-          </circle>
+          <circle key={t.id} className="dot" cx={pts[i].x} cy={pts[i].y} r={hover === i ? 6.5 : 4.5} fill={scoreColor(t.score)} stroke="#fff" strokeWidth={2} />
         ))}
       </g>
       {trend.map((t, i) => (
-        <text key={t.id} className="axis" x={x(i)} y={H - 8} textAnchor="middle">{t.label}</text>
+        <text key={t.id} className="axis" x={x(i)} y={H - B + 16} textAnchor="middle">
+          {topicLines(t.topic, maxChars).map((line, n) => (
+            <tspan key={n} x={x(i)} dy={n ? 12 : 0}>{line}</tspan>
+          ))}
+        </text>
+      ))}
+      {/* One hover (or tap, or focus) zone per attempt, as wide as the gap between points. */}
+      {trend.map((t, i) => (
+        <rect
+          key={t.id}
+          className="hit"
+          x={x(i) - step / 2}
+          y={T}
+          width={step}
+          height={H - T}
+          tabIndex={0}
+          aria-label={`${t.topic}, ${t.label}: ${Math.round(t.score)}%`}
+          onMouseEnter={() => setHover(i)}
+          onFocus={() => setHover(i)}
+          onBlur={() => setHover(null)}
+          onClick={() => setHover(i)}
+        />
       ))}
     </svg>
+      {h && hover != null && (
+        <div
+          className={`tip ${h.score > 70 ? "below" : ""}`}
+          style={{ left: `${Math.min(88, Math.max(12, (x(hover) / W) * 100))}%`, top: `${(y(h.score) / H) * 100}%` }}
+          aria-hidden
+        >
+          <b style={{ color: scoreColor(h.score) }}>{pct(h.score)}</b>
+          <span>{h.topic}</span>
+          <small>{h.label}</small>
+        </div>
+      )}
+    </div>
+    </div>
   );
 }
 
@@ -227,42 +306,45 @@ function StudentView({ name, classAvg, sessions, slim, loadAnswers, cache, onCha
         <Stat value={r.count ? `${r.passed}/${r.count}` : "-"} label={`Passed (${PASS_MARK}%+)`} />
       </div>
       <Card title="Prognosis"><Prognosis text={prognosis(r, name, classAvg)} /></Card>
-      <div className="grid two">
+      <div className="stack">
         <Card title="Score trend">
           {r.trend.length ? <TrendChart trend={r.trend} /> : <p className="empty">No finished vivas yet.</p>}
         </Card>
         <Card title="Topic accuracy">
           {r.topics.length ? (
-            <div className="bars">
-              {r.topics.slice(0, 8).map((t) => (
+            <ScrollList className="bars">
+              {r.topics.map((t) => (
                 <div className="row" key={t.topic}>
                   <span className="name" title={niceTopic(t.topic)}>{niceTopic(t.topic)}</span>
                   <b style={{ color: scoreColor(t.accuracy) }}>{pct(t.accuracy)}</b>
                   <div className="track"><div className="fill" style={{ ["--w" as string]: `${t.accuracy}%`, background: scoreColor(t.accuracy) }} /></div>
                 </div>
               ))}
-            </div>
+            </ScrollList>
           ) : <p className="empty">Topics appear after a finished viva.</p>}
         </Card>
-      </div>
-      <div className="grid two">
         <Card title="Fix it first">
           {r.weak.length ? (
-            <div className="bars">
-              {r.weak.slice(0, 6).map((t) => (
+            <ScrollList className="bars">
+              {r.weak.map((t) => (
                 <div className="row" key={t.topic}>
                   <span className="name" title={niceTopic(t.topic)}>{niceTopic(t.topic)}</span>
                   <b style={{ color: scoreColor(t.accuracy) }}>{pct(t.accuracy)}</b>
                 </div>
               ))}
-            </div>
+            </ScrollList>
           ) : <p className="empty">No topic is under 75%.</p>}
         </Card>
         <Card title="Attempts">
-          {attempts.length === 0 && <p className="empty">No attempts yet.</p>}
-          {attempts.map((s) => (
-            <Attempt key={s.id} s={s} answers={cache[s.session_id]} onOpen={() => loadAnswers(s.session_id)} onChangeMark={onChangeMark} flags={flags?.[s.session_id]} />
-          ))}
+          {attempts.length === 0 ? (
+            <p className="empty">No attempts yet.</p>
+          ) : (
+            <ScrollList>
+              {attempts.map((s) => (
+                <Attempt key={s.id} s={s} answers={cache[s.session_id]} onOpen={() => loadAnswers(s.session_id)} onChangeMark={onChangeMark} flags={flags?.[s.session_id]} />
+              ))}
+            </ScrollList>
+          )}
         </Card>
       </div>
     </>

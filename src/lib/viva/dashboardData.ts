@@ -93,7 +93,8 @@ export interface StudentReport {
   avg: number;
   best: number;
   passed: number;
-  trend: { id: string; label: string; score: number }[];
+  /** label is the date; topic is what the viva covered. */
+  trend: { id: string; label: string; topic: string; score: number }[];
   topics: TopicStat[];
   weak: TopicStat[]; // topics under the 75% threshold, weakest first
 }
@@ -111,7 +112,12 @@ export function buildStudentReport(sessions: Session[], answers: SlimAnswer[]): 
     avg: scores.length ? scores.reduce((t, x) => t + x, 0) / scores.length : 0,
     best: scores.length ? Math.max(...scores) : 0,
     passed: scores.filter((x) => x >= PASS_MARK).length,
-    trend: done.slice(-10).map((s) => ({ id: s.session_id, label: shortDate(s.completed_at ?? s.started_at), score: Number(s.overall_score) })),
+    trend: done.slice(-10).map((s) => ({
+      id: s.session_id,
+      label: shortDate(s.completed_at ?? s.started_at),
+      topic: paperName(s),
+      score: Number(s.overall_score),
+    })),
     topics,
     weak: topics.filter((t) => t.accuracy < ACCURACY_THRESHOLD).slice(0, 12), // topics is already weakest first
   };
