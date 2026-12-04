@@ -207,3 +207,20 @@
   .vr .fill { width: var(--w); transition: none; }
   .vr .col i { animation: none !important; }
 }
+
+/* Class view: who is under the line on a weak topic, and integrity flags per student. */
+.vr .who { grid-column: 1 / -1; }
+.vr .who summary { all: unset; cursor: pointer; font: 400 11px var(--mono); color: var(--soft); }
+.vr .who summary:hover { text-decoration: underline; }
+.vr .who summary:focus-visible, .vr .who button:focus-visible, .vr .flag button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.vr .who .names { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.vr .who .names button { all: unset; cursor: pointer; padding: 2px 9px; border: 1px solid var(--line); border-radius: 99px; font-size: 12px; }
+.vr .who .names button:hover { background: #f3f5f7; }
+.vr .sub-note { margin: 0 0 10px; font-size: 12px; color: var(--soft); }
+.vr .flags { display: grid; gap: 2px; }
+.vr .flag { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px 12px; align-items: center; padding: 8px 6px; border-radius: 8px; font-size: 13px; }
+.vr .flag:hover { background: #f3f5f7; }
+.vr .flag button { all: unset; cursor: pointer; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vr .flag button:hover { text-decoration: underline; }
+.vr .flag .kinds { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+.vr .kind { padding: 2px 8px; border-radius: 99px; background: rgba(209, 36, 47, 0.08); color: var(--bad); font: 400 11px var(--mono); }

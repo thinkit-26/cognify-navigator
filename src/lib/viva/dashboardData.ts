@@ -185,7 +185,13 @@ export interface ClassReport {
   students: number;
   classAvg: number | null; // mean of each student's own average, so every student weighs the same
   bands: number[]; // students per 10% band, 100% counts in the last band
-  struggling: TopicStat[]; // class-wide topics under the threshold, worst first
+  struggling: StrugglingTopic[]; // class-wide topics under the threshold, worst first
+}
+
+/** A class-wide weak topic, with who is below the threshold on it. */
+export interface StrugglingTopic extends TopicStat {
+  students: number; // students who answered it in a finished viva
+  weak: string[]; // their user ids, when their own accuracy on it is under WEAK_TOPIC_BELOW
 }
 
 export function buildClassReport(sessions: Session[], answers: SlimAnswer[]): ClassReport {
@@ -201,13 +207,27 @@ export function buildClassReport(sessions: Session[], answers: SlimAnswer[]): Cl
   const bands = Array<number>(10).fill(0);
   for (const r of rows) bands[Math.min(9, Math.floor(r.avg / 10))]++;
   const doneIds = new Set(doneSessions(sessions).map((s) => s.session_id));
+  // topic -> student -> their own marks on it
+  const perUser = new Map<string, Map<string, { correct: number; total: number }>>();
+  for (const a of answers) {
+    if (!a.topic || a.is_correct == null || !doneIds.has(a.session_id)) continue;
+    const users = perUser.get(a.topic) ?? perUser.set(a.topic, new Map()).get(a.topic)!;
+    const e = users.get(a.user_id) ?? { correct: 0, total: 0 };
+    users.set(a.user_id, { correct: e.correct + (a.is_correct ? 1 : 0), total: e.total + 1 });
+  }
   return {
     rows,
     attempts: sessions.length,
     students: byUser.size,
     classAvg: rows.length ? rows.reduce((t, r) => t + r.avg, 0) / rows.length : null,
     bands,
-    struggling: topicStats(answers, doneIds).filter((t) => t.accuracy < WEAK_TOPIC_BELOW && t.total >= 3),
+    struggling: topicStats(answers, doneIds)
+      .filter((t) => t.accuracy < WEAK_TOPIC_BELOW && t.total >= 3)
+      .map((t) => {
+        const users = perUser.get(t.topic) ?? new Map<string, { correct: number; total: number }>();
+        const weak = [...users].filter(([, e]) => (e.correct / e.total) * 100 < WEAK_TOPIC_BELOW).map(([u]) => u);
+        return { ...t, students: users.size, weak };
+      }),
   };
 }
 
@@ -236,4 +256,36 @@ export function topicResults(qs: { topic?: string | null; score: number | null }
     by.set(t, { asked: r.asked + 1, marks: r.marks + (q.score ?? 0) });
   }
   return [...by].map(([topic, r]) => ({ topic, asked: r.asked, pct: (r.marks / (r.asked * 10)) * 100 })).sort((a, b) => a.pct - b.pct);
+}
+
+// ---- integrity flags across the class ----
+
+export interface FlagStudent {
+  userId: string;
+  total: number;
+  kinds: Record<string, number>; // flag kind -> how many
+  flaggedVivas: number; // vivas with at least one flag
+  vivas: number; // all their vivas in the list
+  last: string; // latest flag time
+}
+
+/** Students with integrity flags, most flags first. Flags are notes for the teacher, not penalties. */
+export function flagSummary(sessions: Pick<Session, "session_id" | "user_id">[], flags: Record<string, { kind: string; at: string }[]>): FlagStudent[] {
+  const userOf = new Map(sessions.map((s) => [s.session_id, s.user_id]));
+  const vivas = new Map<string, number>();
+  for (const s of sessions) vivas.set(s.user_id, (vivas.get(s.user_id) ?? 0) + 1);
+  const out = new Map<string, FlagStudent>();
+  for (const [sessionId, list] of Object.entries(flags)) {
+    const userId = userOf.get(sessionId);
+    if (!userId || !list.length) continue;
+    const r = out.get(userId) ?? { userId, total: 0, kinds: {}, flaggedVivas: 0, vivas: vivas.get(userId) ?? 0, last: "" };
+    r.total += list.length;
+    r.flaggedVivas++;
+    for (const f of list) {
+      r.kinds[f.kind] = (r.kinds[f.kind] ?? 0) + 1;
+      if (f.at > r.last) r.last = f.at;
+    }
+    out.set(userId, r);
+  }
+  return [...out.values()].sort((a, b) => b.total - a.total || b.last.localeCompare(a.last));
 }
