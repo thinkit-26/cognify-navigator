@@ -10,7 +10,8 @@
  */
 
 export type StopReason = "timer" | "manual" | "unmount" | "unknown";
-export type TranscribeStatus = "ok" | "empty" | "timeout" | "http_error" | "network";
+// "typed": the student typed the answer, so the audio was never sent for transcription.
+export type TranscribeStatus = "ok" | "empty" | "timeout" | "http_error" | "network" | "typed";
 
 export interface ResponseLog {
   /** ISO timestamp when this answer's record was opened. */
@@ -190,7 +191,7 @@ function detectAnomalies(record: ResponseLog): string[] {
 
   // Transcription was attempted and did not succeed.
   const status = record.transcribeStatus;
-  if (status && status !== "ok" && status !== "empty") out.push("TRANSCRIBE_FAILED");
+  if (status && status !== "ok" && status !== "empty" && status !== "typed") out.push("TRANSCRIBE_FAILED");
 
   // Transcription succeeded but returned nothing for speech we know we captured.
   const capturedSpeech = (record.recordingDurationMs ?? 0) > 2000;
