@@ -8,7 +8,7 @@ import Button from "@/components/viva/Button";
 import { getChapters } from "@/lib/viva/api";
 import type { Chapter } from "@/lib/viva/types";
 import { requireVivaAccess } from "@/lib/viva/guard";
-import { VivaShell, vivaCard, vivaPill } from "@/components/viva/Shell";
+import { VivaError, VivaShell, vivaCard, vivaPill } from "@/components/viva/Shell";
 
 export const Route = createFileRoute("/viva/select")({
   ssr: false, // the token lives in sessionStorage, so the check must run in the browser
@@ -23,20 +23,23 @@ function SelectPage() {
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [selected, setSelected] = useState<number[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+
+  async function load() {
+    setLoading(true);
+    setFailed(false);
+    try {
+      setChapters(await getChapters());
+    } catch (err) {
+      console.error(err);
+      setFailed(true);
+    } finally {
+      setLoading(false);
+    }
+  }
 
   useEffect(() => {
-    async function load() {
-      try {
-        const data = await getChapters();
-        setChapters(data);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    load();
+    void load();
   }, []);
 
   function toggle(chapterNo: number) {
@@ -83,6 +86,10 @@ function SelectPage() {
 
       {loading ? (
         <p className="mt-12 text-navy/60">Loading chapters...</p>
+      ) : failed ? (
+        <VivaError onRetry={load}>We couldn't load the chapters. Check your internet connection and try again.</VivaError>
+      ) : chapters.length === 0 ? (
+        <p className="mt-12 font-semibold text-navy/60 dark:text-cream/60">No chapters are available yet. Please ask your teacher.</p>
       ) : (
         <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-2">
           {chapters.map((chapter, i) => {

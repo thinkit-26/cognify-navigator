@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
 import Button from "@/components/viva/Button";
-import { Eyebrow, VivaShell, vivaCard } from "@/components/viva/Shell";
+import { Eyebrow, VivaError, VivaShell, vivaCard } from "@/components/viva/Shell";
 import { getTopics } from "@/lib/viva/api";
 import { requireVivaAccess } from "@/lib/viva/guard";
 
@@ -18,22 +18,25 @@ function TopicSelectionPage() {
 
   const [topics, setTopics] = useState<string[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+
+  async function loadTopics() {
+    const chapters = JSON.parse(localStorage.getItem("selectedChapters") || "[]");
+    setLoading(true);
+    setFailed(false);
+    try {
+      setTopics(await getTopics(chapters));
+    } catch (err) {
+      console.error(err);
+      setFailed(true);
+    } finally {
+      setLoading(false);
+    }
+  }
 
   useEffect(() => {
-    const chapters = JSON.parse(
-      localStorage.getItem("selectedChapters") || "[]"
-    );
-
-    async function loadTopics() {
-      try {
-        const data = await getTopics(chapters);
-        setTopics(data);
-      } catch (err) {
-        console.error(err);
-      }
-    }
-
-    loadTopics();
+    void loadTopics();
   }, []);
 
   function toggle(topic: string) {
@@ -63,6 +66,14 @@ function TopicSelectionPage() {
       <p className="mt-2 max-w-xl text-sm text-muted-foreground">
         We ask two questions per topic where possible, and never repeat the same concept.
       </p>
+
+      {loading && <p className="mt-10 text-navy/60">Loading topics...</p>}
+      {!loading && failed && (
+        <VivaError onRetry={loadTopics}>We couldn't load the topics. Check your internet connection and try again.</VivaError>
+      )}
+      {!loading && !failed && topics.length === 0 && (
+        <p className="mt-10 font-semibold text-navy/60 dark:text-cream/60">No topics found for these chapters. Go back and pick another chapter.</p>
+      )}
 
       <div className="mt-10 space-y-3">
         {topics.map((topic) => {
