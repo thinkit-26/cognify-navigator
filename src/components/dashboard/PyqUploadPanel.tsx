@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { SkeletonRows } from "@/components/Skeleton";
 import { withTimeout } from "@/lib/withTimeout";
 import { AdminGate } from "@/components/dashboard/AdminGate";
 import { FilePill } from "@/components/dashboard/FilePill";
@@ -25,9 +26,13 @@ function PyqUploadForm() {
 
   const subjects = cls ? PYQ_SUBJECTS[cls] : [];
 
+  const [listing, setListing] = useState(false);
   const refresh = () => {
-    if (cls && subject && year) listPapers(cls, subject, year).then(setExisting, () => setExisting([]));
-    else setExisting([]);
+    if (!cls || !subject || !year) return setExisting([]);
+    setListing(true);
+    listPapers(cls, subject, year)
+      .then(setExisting, () => setExisting([]))
+      .finally(() => setListing(false));
   };
   useEffect(refresh, [cls, subject, year]);
 
@@ -101,7 +106,8 @@ function PyqUploadForm() {
       </button>
       {msg && <p className="text-sm font-semibold text-navy dark:text-cream">{msg}</p>}
 
-      {existing.length > 0 && (
+      {listing && <SkeletonRows count={2} row="h-10 rounded-2xl" className="space-y-2 pt-4" />}
+      {!listing && existing.length > 0 && (
         <ul className="space-y-2 pt-4">
           {existing.map((p) => (
             <li key={p.id} className="flex items-center justify-between rounded-2xl border border-border px-4 py-2 text-sm dark:border-white/10">

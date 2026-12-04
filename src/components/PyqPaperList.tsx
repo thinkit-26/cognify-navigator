@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { SkeletonRows } from "@/components/Skeleton";
 import { listPapers, pyqFileUrl } from "@/lib/pyqPapers";
 
 type Paper = Awaited<ReturnType<typeof listPapers>>[number];
@@ -27,7 +28,7 @@ export function PyqPaperList({
   }, [cls, subject, year]);
 
   if (failed) return <p className="mt-3 text-muted-foreground">Could not load papers. Please try again.</p>;
-  if (!papers) return <p className="mt-3 text-muted-foreground">Loading…</p>;
+  if (!papers) return <SkeletonRows className="mt-4 space-y-3" />;
   if (papers.length === 0)
     return <p className="mt-3 text-muted-foreground">Papers for this year are coming soon.</p>;
 

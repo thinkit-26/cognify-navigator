@@ -10,6 +10,7 @@ import { beginResponse, endResponse, noteStopReason, noteSubmit } from "@/lib/vi
 import type { VivaQuestion } from "@/lib/viva/types";
 import { requireVivaAccess } from "@/lib/viva/guard";
 import { Eyebrow, VivaError, VivaShell, vivaCard } from "@/components/viva/Shell";
+import { Skeleton, SkeletonRows } from "@/components/Skeleton";
 
 export const Route = createFileRoute("/viva/viva")({
   ssr: false, // the token lives in sessionStorage, so the check must run in the browser
@@ -276,13 +277,32 @@ function VivaPage() {
 
   if (!question) {
     return (
-      <VivaShell step={3}>
+      <VivaShell step={3} wide compact>
         {problem ? (
           <VivaError onRetry={retry}>
             We couldn't load the question. Check your internet connection and try again.
           </VivaError>
         ) : (
-          <p className="py-24 text-center font-semibold text-navy/60">Loading question...</p>
+          <div role="status">
+            <span className="sr-only">Loading question…</span>
+            <Skeleton className="mb-4 h-4 w-40 rounded-full" />
+            <div className={`${vivaCard} p-5 md:p-8`}>
+              <div className="flex items-start gap-6">
+                <div className="flex-1 space-y-3">
+                  <Skeleton className="h-7 w-11/12 rounded-lg" />
+                  <Skeleton className="h-7 w-2/3 rounded-lg" />
+                </div>
+                <Skeleton className="h-20 w-20 rounded-full md:h-24 md:w-24" />
+              </div>
+              <div className="mt-6 grid gap-4 md:grid-cols-2">
+                <Skeleton className="h-28 rounded-2xl md:h-36" />
+                <Skeleton className="h-28 rounded-2xl md:h-36" />
+              </div>
+              <div className="mt-6 flex justify-end border-t border-border pt-4">
+                <Skeleton className="h-11 w-40 rounded-full" />
+              </div>
+            </div>
+          </div>
         )}
       </VivaShell>
     );

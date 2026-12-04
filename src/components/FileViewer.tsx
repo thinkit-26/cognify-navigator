@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Download, X } from "lucide-react";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from "pdfjs-dist";
+import { shimmer } from "@/components/Skeleton";
 import { loadPdfjs } from "@/lib/pdfjs";
 
 // Shows a PDF or an image inside the page instead of in a new tab. PDFs are drawn page by page, each page
@@ -16,7 +17,6 @@ const setScrollLock = (on: boolean) => {
   scrollLocks += on ? 1 : -1;
   document.body.style.overflow = scrollLocks > 0 ? "hidden" : "";
 };
-const shimmer = "animate-pulse bg-navy/10 motion-reduce:animate-none dark:bg-white/10";
 
 function PdfPage({ doc, index, ratio }: { doc: PDFDocumentProxy; index: number; ratio: number }) {
   const box = useRef<HTMLDivElement>(null);

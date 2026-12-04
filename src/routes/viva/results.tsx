@@ -8,6 +8,7 @@ import type { Evaluation, QuestionResult } from "@/lib/viva/types";
 import jsPDF from "jspdf";
 import { requireVivaAccess } from "@/lib/viva/guard";
 import { Eyebrow, VivaShell, vivaCard } from "@/components/viva/Shell";
+import { Skeleton } from "@/components/Skeleton";
 import { VERDICT_TEXT, followUpOutcome, niceTopic, topicResults, verdictOf, type Verdict } from "@/lib/viva/dashboardData";
 
 export const Route = createFileRoute("/viva/results")({
@@ -166,7 +167,19 @@ function ResultsPage() {
   if (!evaluation) {
     return (
       <VivaShell>
-        <p className="py-24 text-center font-semibold text-navy/60">Loading results...</p>
+        <div role="status">
+          <span className="sr-only">Loading results…</span>
+          <Skeleton className="h-[260px] rounded-tl-[2.5rem] rounded-br-[2.5rem] rounded-tr-md rounded-bl-md" />
+          <div className="mt-8 grid gap-5 md:grid-cols-2">
+            <Skeleton className="h-40 rounded-tl-[2rem] rounded-br-[2rem] rounded-tr-md rounded-bl-md" />
+            <Skeleton className="h-40 rounded-tl-[2rem] rounded-br-[2rem] rounded-tr-md rounded-bl-md" />
+          </div>
+          <Skeleton className="mt-12 h-7 w-56 rounded-lg" />
+          <div className="mt-5 space-y-5">
+            <Skeleton className="h-44 rounded-tl-[2rem] rounded-br-[2rem] rounded-tr-md rounded-bl-md" />
+            <Skeleton className="h-44 rounded-tl-[2rem] rounded-br-[2rem] rounded-tr-md rounded-bl-md" />
+          </div>
+        </div>
       </VivaShell>
     );
   }

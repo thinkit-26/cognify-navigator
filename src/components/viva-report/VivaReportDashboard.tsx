@@ -2,6 +2,7 @@ import { Children, useEffect, useLayoutEffect, useMemo, useRef, useState, type R
 import { useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { getChapters } from "@/lib/viva/api";
+import { Skeleton, SkeletonRows } from "@/components/Skeleton";
 import type { Tables } from "@/integrations/supabase/types";
 import { downloadVivaReport } from "@/lib/viva/report";
 import {
@@ -261,7 +262,7 @@ function Attempt({ s, answers, onOpen, onChangeMark, flags }: {
             </ul>
           </div>
         )}
-        {!answers && <p className="empty">Loading answers...</p>}
+        {!answers && <SkeletonRows count={2} row="h-16 rounded-[10px]" className="space-y-2 pb-2" />}
         {answers?.length === 0 && <p className="empty">No answers saved for this attempt.</p>}
         {answers?.map((a) => (
           <div key={a.id} className="q">
@@ -656,7 +657,22 @@ export function VivaReportDashboard({ mode }: { mode: "student" | "admin" }) {
       </div>
 
       {error && <p className="empty" style={{ color: "var(--bad)" }}>{error}</p>}
-      {!error && sessions === null && <p className="empty">Loading results...</p>}
+      {!error && sessions === null && (
+        // The report's own layout: four numbers, the prognosis, then cards.
+        <div role="status">
+          <span className="sr-only">Loading results…</span>
+          <div className="grid stats">
+            {Array.from({ length: 4 }, (_, i) => (
+              <Skeleton key={i} className="h-[88px] rounded-xl" />
+            ))}
+          </div>
+          <Skeleton className="h-28 rounded-xl" />
+          <div className="mt-[14px] grid gap-[14px]">
+            <Skeleton className="h-64 rounded-xl" />
+            <Skeleton className="h-48 rounded-xl" />
+          </div>
+        </div>
+      )}
       {sessions && (mode === "admin" || me) && (mode === "admin" && !userId ? (
         <ClassView sessions={sessions} slim={slim} names={names} pick={setSel} changes={changes} flags={flags} />
       ) : (

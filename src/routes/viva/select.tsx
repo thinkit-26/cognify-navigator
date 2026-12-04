@@ -9,6 +9,7 @@ import { getChapters } from "@/lib/viva/api";
 import type { Chapter } from "@/lib/viva/types";
 import { requireVivaAccess } from "@/lib/viva/guard";
 import { VivaError, VivaShell, vivaCard, vivaPill } from "@/components/viva/Shell";
+import { SkeletonRows } from "@/components/Skeleton";
 
 export const Route = createFileRoute("/viva/select")({
   ssr: false, // the token lives in sessionStorage, so the check must run in the browser
@@ -85,7 +86,7 @@ function SelectPage() {
       </h1>
 
       {loading ? (
-        <p className="mt-12 text-navy/60">Loading chapters...</p>
+        <SkeletonRows count={6} row="h-[104px] rounded-tl-[2rem] rounded-br-[2rem] rounded-tr-md rounded-bl-md" className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-2" />
       ) : failed ? (
         <VivaError onRetry={load}>We couldn't load the chapters. Check your internet connection and try again.</VivaError>
       ) : chapters.length === 0 ? (

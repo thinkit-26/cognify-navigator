@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
 import Button from "@/components/viva/Button";
 import { Eyebrow, VivaError, VivaShell, vivaCard } from "@/components/viva/Shell";
+import { SkeletonRows } from "@/components/Skeleton";
 import { getTopics } from "@/lib/viva/api";
 import { requireVivaAccess } from "@/lib/viva/guard";
 
@@ -67,7 +68,7 @@ function TopicSelectionPage() {
         We ask two questions per topic where possible, and never repeat the same concept.
       </p>
 
-      {loading && <p className="mt-10 text-navy/60">Loading topics...</p>}
+      {loading && <SkeletonRows count={5} row="h-[60px] rounded-tl-[2rem] rounded-br-[2rem] rounded-tr-md rounded-bl-md" className="mt-10 space-y-3" />}
       {!loading && failed && (
         <VivaError onRetry={loadTopics}>We couldn't load the topics. Check your internet connection and try again.</VivaError>
       )}

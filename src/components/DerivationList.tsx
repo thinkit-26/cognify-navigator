@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { SkeletonRows } from "@/components/Skeleton";
 import { derivationFileUrl, listDerivations } from "@/lib/derivations";
 
 type Item = Awaited<ReturnType<typeof listDerivations>>[number];
@@ -27,7 +28,7 @@ export function DerivationList({
   }, [cls, subject, chapter]);
 
   if (failed) return <p className="mt-3 text-muted-foreground">Could not load derivations. Please try again.</p>;
-  if (!items) return <p className="mt-3 text-muted-foreground">Loading…</p>;
+  if (!items) return <SkeletonRows className="mt-4 space-y-3" />;
   if (items.length === 0) return <p className="mt-3 text-muted-foreground">Derivations for this chapter are coming soon.</p>;
 
   return (

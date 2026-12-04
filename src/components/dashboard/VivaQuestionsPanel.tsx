@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FileCheck2, Trash2, Upload } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { SkeletonRows } from "@/components/Skeleton";
 import type { Tables } from "@/integrations/supabase/types";
 import { AdminGate } from "@/components/dashboard/AdminGate";
 import { PyqPick as PickSelect } from "@/components/PyqPick";
@@ -19,6 +20,7 @@ const NEW = "new";
 function QuestionsManager() {
   const [bank, setBank] = useState<Bank[]>([]);
   const [error, setError] = useState("");
+  const [loaded, setLoaded] = useState(false);
 
   const [chapterSel, setChapterSel] = useState<string>(AUTO);
   const [newNo, setNewNo] = useState("");
@@ -42,6 +44,7 @@ function QuestionsManager() {
       .order("topic")
       .order("id")
       .limit(5000);
+    setLoaded(true);
     if (e) return setError("Couldn't load the question bank. Try again.");
     setError("");
     setBank(data ?? []);
@@ -312,7 +315,8 @@ function QuestionsManager() {
       )}
 
       <section className="space-y-4">
-        <h2 className="text-lg font-black text-navy dark:text-cream">Question bank ({bank.length})</h2>
+        <h2 className="text-lg font-black text-navy dark:text-cream">Question bank{loaded ? ` (${bank.length})` : ""}</h2>
+        {!loaded && <SkeletonRows count={4} />}
         {error && <p className="text-sm font-semibold text-rose-500">{error}</p>}
         {byChapter.map(([no, c]) => (
           <details key={no} className={card}>
