@@ -7,8 +7,11 @@ import {
   buildClassReport,
   buildStudentReport,
   monotonePath,
+  VERDICT_TEXT,
+  followUpOutcome,
   niceTopic,
   paperName,
+  verdictOf,
   prognosis,
   scoreColor,
   type Session,
@@ -30,6 +33,7 @@ type ChangeMark = (a: Answer, score: number, reason: string) => Promise<string |
 type Profile = { full_name: string; class_level: string | null };
 
 const pct = (n: number) => `${Math.round(n)}%`;
+const VERDICT_COLOR = { correct: "var(--good)", partly: "var(--mid)", incorrect: "var(--bad)" } as const;
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
 const clock = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { timeStyle: "short" });
 
@@ -262,14 +266,12 @@ function Attempt({ s, answers, onOpen, onChangeMark, flags }: {
               <>
                 <p><b>Follow-up:</b> {a.follow_up_question}</p>
                 <p style={{ color: "var(--soft)" }}>{a.follow_up_answer || "No reply"}</p>
-                {a.score_before_follow_up != null && (
-                  <p className="fb" style={{ color: "var(--good)" }}>Raised by the follow-up from {a.score_before_follow_up}</p>
-                )}
+                <p className="fb" style={{ color: a.score_before_follow_up != null ? "var(--good)" : "var(--soft)" }}>{followUpOutcome(a)}</p>
               </>
             )}
             {a.score != null && (
-              <p className="fb" style={{ color: a.is_correct ? "var(--good)" : "var(--bad)" }}>
-                Score {a.score}{a.feedback ? ` - ${a.feedback}` : ""}
+              <p className="fb" style={{ color: VERDICT_COLOR[verdictOf(a)] }}>
+                {VERDICT_TEXT[verdictOf(a)]} · {a.score}/10{a.feedback ? ` - ${a.feedback}` : ""}
               </p>
             )}
             {a.teacher_reason && (

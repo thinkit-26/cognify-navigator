@@ -302,6 +302,7 @@ export const vivaEvaluation = createServerFn({ method: "POST" })
       questions: (rows ?? []).map((a) => ({
         question_id: a.question_id,
         question: a.question,
+        topic: a.topic,
         student_answer: a.student_answer,
         score: Number(a.score ?? 0),
         is_correct: !!a.is_correct,
