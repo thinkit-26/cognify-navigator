@@ -6,15 +6,10 @@ import MicrophoneContainer, { RecordingPhase } from "@/components/viva/Microphon
 import { getQuestion, submitAnswer, submitFollowUp } from "@/lib/viva/api";
 import { logFlag, type FlagKind } from "@/lib/viva/log";
 import { speak } from "@/lib/viva/speech";
-import {
-  beginResponse,
-  endResponse,
-  noteStopReason,
-  noteSubmit,
-} from "@/lib/viva/diagnostics";
+import { beginResponse, endResponse, noteStopReason, noteSubmit } from "@/lib/viva/diagnostics";
 import type { VivaQuestion } from "@/lib/viva/types";
 import { requireVivaAccess } from "@/lib/viva/guard";
-import { Eyebrow, VivaShell, vivaCard } from "@/components/viva/Shell";
+import { Eyebrow, VivaError, VivaShell, vivaCard } from "@/components/viva/Shell";
 
 export const Route = createFileRoute("/viva/viva")({
   ssr: false, // the token lives in sessionStorage, so the check must run in the browser
@@ -63,6 +58,10 @@ function VivaPage() {
   // True while the question is read aloud; recording waits for it so the mic never hears the bot.
   const [speaking, setSpeaking] = useState(false);
   const voiceWarned = useRef(false);
+  // A request that failed: the question didn't load, or the answer didn't reach the server (kept for the retry).
+  const [problem, setProblem] = useState<
+    { kind: "load" } | { kind: "submit"; answer: string } | null
+  >(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -91,6 +90,7 @@ function VivaPage() {
 
   async function loadQuestion() {
     if (!sessionId) return;
+    setProblem(null);
 
     try {
       const data = await getQuestion(sessionId);
@@ -107,7 +107,7 @@ function VivaPage() {
       beginQuestionLog(data.question, data.question_number);
       resetToReading(data.follow_up ?? data.question.question);
     } catch {
-      // network or server error — stay on page, user can retry via Next
+      setProblem({ kind: "load" });
     }
   }
 
@@ -128,7 +128,8 @@ function VivaPage() {
     const onVisibility = () => document.visibilityState === "hidden" && flag("tab_hidden");
     const onFullscreen = () => !document.fullscreenElement && flag("left_fullscreen");
     // Only the length is kept, never the pasted text.
-    const onPaste = (e: ClipboardEvent) => flag("paste", `${e.clipboardData?.getData("text").length ?? 0} characters`);
+    const onPaste = (e: ClipboardEvent) =>
+      flag("paste", `${e.clipboardData?.getData("text").length ?? 0} characters`);
     document.addEventListener("visibilitychange", onVisibility);
     document.addEventListener("fullscreenchange", onFullscreen);
     document.addEventListener("paste", onPaste);
@@ -191,9 +192,13 @@ function VivaPage() {
       handleTranscriptionFailed();
       return;
     }
-    setIsSubmitting(true);
+    await submit(followUp ? spoken : spoken || "No answer recorded");
+  }
 
-    const answerToSubmit = followUp ? spoken : spoken || "No answer recorded";
+  async function submit(answerToSubmit: string) {
+    if (!sessionId || !question) return;
+    setIsSubmitting(true);
+    setProblem(null);
 
     try {
       const submitStartedAt = performance.now();
@@ -231,11 +236,11 @@ function VivaPage() {
       beginQuestionLog(response.next_question, response.question_number);
       resetToReading(response.next_question.question);
     } catch {
-      // Submit failed — the answer never reached the server. Logged rather than
-      // swallowed; we stay on the page as before, because a blind retry could
-      // double-record if the server had already advanced.
+      // The answer may not have reached the server. Keep it and let the student retry: a repeat is safe,
+      // because the server answers "already_answered" for anything it has saved.
       noteSubmit(false, null);
       endResponse();
+      setProblem({ kind: "submit", answer: answerToSubmit });
     } finally {
       setIsSubmitting(false);
     }
@@ -264,10 +269,21 @@ function VivaPage() {
     setPhase("processing");
   }
 
+  function retry() {
+    if (problem?.kind === "submit") void submit(problem.answer);
+    else void loadQuestion();
+  }
+
   if (!question) {
     return (
       <VivaShell step={3}>
-        <p className="py-24 text-center font-semibold text-navy/60">Loading question...</p>
+        {problem ? (
+          <VivaError onRetry={retry}>
+            We couldn't load the question. Check your internet connection and try again.
+          </VivaError>
+        ) : (
+          <p className="py-24 text-center font-semibold text-navy/60">Loading question...</p>
+        )}
       </VivaShell>
     );
   }
@@ -285,7 +301,10 @@ function VivaPage() {
         </Eyebrow>
         <div className="flex flex-1 max-w-xs items-center gap-1.5" aria-hidden>
           {Array.from({ length: totalQuestions }).map((_, i) => (
-            <span key={i} className={`h-1.5 flex-1 rounded-full ${i < questionNumber ? "bg-orange" : "bg-navy/15"}`} />
+            <span
+              key={i}
+              className={`h-1.5 flex-1 rounded-full ${i < questionNumber ? "bg-orange" : "bg-navy/15"}`}
+            />
           ))}
         </div>
       </div>
@@ -301,15 +320,26 @@ function VivaPage() {
             {followUp && (
               <div className="mb-2">
                 <Eyebrow>FOLLOW-UP QUESTION</Eyebrow>
-                <p className="mt-1 text-sm font-semibold text-navy/50 dark:text-cream/50">{question.question}</p>
+                <p className="mt-1 text-sm font-semibold text-navy/50 dark:text-cream/50">
+                  {question.question}
+                </p>
               </div>
             )}
-            <h2 className="text-balance text-xl font-extrabold leading-snug text-navy dark:text-cream md:text-3xl">{shownText}</h2>
+            <h2 className="text-balance text-xl font-extrabold leading-snug text-navy dark:text-cream md:text-3xl">
+              {shownText}
+            </h2>
           </div>
 
           <div className="relative grid h-20 w-20 shrink-0 place-items-center md:h-24 md:w-24">
             <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90" aria-hidden>
-              <circle cx="50" cy="50" r="44" fill="none" strokeWidth="6" className="stroke-navy/10" />
+              <circle
+                cx="50"
+                cy="50"
+                r="44"
+                fill="none"
+                strokeWidth="6"
+                className="stroke-navy/10"
+              />
               <circle
                 cx="50"
                 cy="50"
@@ -324,7 +354,9 @@ function VivaPage() {
               />
             </svg>
             <div className="text-center">
-              <div className="font-mono text-lg font-black text-navy dark:text-cream md:text-xl">{formatTime(timeLeft)}</div>
+              <div className="font-mono text-lg font-black text-navy dark:text-cream md:text-xl">
+                {formatTime(timeLeft)}
+              </div>
               <div className="text-[9px] font-extrabold tracking-widest text-navy/50 dark:text-cream/50">
                 {phase === "reading" ? (speaking ? "SPEAKING" : "READING") : "LEFT"}
               </div>
@@ -351,33 +383,49 @@ function VivaPage() {
               }}
               disabled={phase !== "recording"}
               maxLength={2000}
-              placeholder={phase === "recording" ? "Type here if you can't speak. Typed text is used instead of speech." : "You can type once the timer starts."}
+              placeholder={
+                phase === "recording"
+                  ? "Type here if you can't speak. Typed text is used instead of speech."
+                  : "You can type once the timer starts."
+              }
               className="h-28 w-full resize-none rounded-2xl border border-border bg-background p-4 text-navy outline-none focus:border-orange disabled:opacity-50 dark:text-cream md:h-36"
             />
           </label>
         </div>
 
-        <div className="mt-5 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between md:mt-6">
-          <div className="text-sm font-semibold text-navy/60 dark:text-cream/60">
-            {phase === "reading" &&
-              (notice ? (
-                <span className="text-orange">{notice}</span>
-              ) : followUp ? (
-                "Answer the follow-up. Recording starts automatically."
-              ) : (
-                "Read the question. Recording starts automatically."
-              ))}
-            {phase === "recording" && "Recording your answer..."}
-            {phase === "processing" && "Marking your answer..."}
+        {problem ? (
+          <VivaError className="mt-5 md:mt-6" onRetry={retry} retrying={isSubmitting}>
+            {problem.kind === "submit"
+              ? "We couldn't save your answer. Check your internet connection, then try again. Your answer is kept."
+              : "We couldn't load the next question. Check your internet connection and try again."}
+          </VivaError>
+        ) : (
+          <div className="mt-5 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between md:mt-6">
+            <div className="text-sm font-semibold text-navy/60 dark:text-cream/60">
+              {phase === "reading" &&
+                (notice ? (
+                  <span className="text-orange">{notice}</span>
+                ) : followUp ? (
+                  "Answer the follow-up. Recording starts automatically."
+                ) : (
+                  "Read the question. Recording starts automatically."
+                ))}
+              {phase === "recording" && "Recording your answer..."}
+              {phase === "processing" && "Marking your answer..."}
+            </div>
+            <Button
+              onClick={handleManualAdvance}
+              disabled={phase !== "recording" || isSubmitting}
+              className="shrink-0 px-8 py-3"
+            >
+              {phase === "processing"
+                ? "Marking..."
+                : questionNumber === totalQuestions
+                  ? "Finish viva"
+                  : "Next question"}
+            </Button>
           </div>
-          <Button onClick={handleManualAdvance} disabled={phase !== "recording" || isSubmitting} className="shrink-0 px-8 py-3">
-            {phase === "processing"
-              ? "Marking..."
-              : questionNumber === totalQuestions
-                ? "Finish viva"
-                : "Next question"}
-          </Button>
-        </div>
+        )}
       </motion.div>
     </VivaShell>
   );

@@ -21,6 +21,33 @@ export function Eyebrow({ children, className = "" }: { children: ReactNode; cla
 export const vivaPill =
   "rounded-full border border-navy/25 bg-white/70 px-4 py-1.5 text-sm font-bold text-navy transition hover:border-navy hover:bg-white dark:border-white/25 dark:bg-white/5 dark:text-cream";
 
+/** A problem the student can act on: what went wrong in plain words, and a retry when one helps. */
+export function VivaError({
+  children,
+  onRetry,
+  retrying = false,
+  className = "mt-8",
+}: {
+  children: ReactNode;
+  onRetry?: () => void;
+  retrying?: boolean;
+  className?: string;
+}) {
+  return (
+    <div
+      role="alert"
+      className={`flex flex-col gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-rose-900/50 dark:bg-rose-950/30 ${className}`}
+    >
+      <p className="text-sm font-semibold text-rose-700 dark:text-rose-300">{children}</p>
+      {onRetry && (
+        <button type="button" onClick={onRetry} disabled={retrying} className={`${vivaPill} shrink-0 disabled:opacity-50`}>
+          {retrying ? "Trying..." : "Try again"}
+        </button>
+      )}
+    </div>
+  );
+}
+
 const STEPS = ["Chapters", "Topics", "Instructions", "Viva"];
 
 function Steps({ current }: { current: number }) {

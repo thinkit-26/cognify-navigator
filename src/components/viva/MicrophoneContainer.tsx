@@ -72,7 +72,8 @@ export default function MicrophoneContainer({
           onTranscriptionDone?.();
           return;
         }
-        setError(err instanceof Error ? err.message : "Failed to transcribe audio");
+        console.error(err);
+        setError("We couldn't turn your speech into text. Answer again, or type your answer.");
         onTranscriptionFailed?.();
       }
     },
@@ -108,7 +109,8 @@ export default function MicrophoneContainer({
         () => noteRecordingStart(),
         (err: unknown) => {
           noteRecordingStartFailed();
-          setError(err instanceof Error ? err.message : "Microphone unavailable");
+          console.error(err);
+          setError("We can't use your microphone. Allow microphone access in your browser, or type your answer.");
           onTranscriptionFailed?.();
         }
       );
@@ -142,7 +144,7 @@ export default function MicrophoneContainer({
   );
 
   const shownError =
-    error ?? (micError ? "We can't use your microphone. Please type your answer in the box below." : null);
+    error ?? (micError ? "We can't use your microphone. Please type your answer in the typing box." : null);
 
   return <Microphone phase={phase} transcript={transcript} error={shownError} liveSupported={liveSupported} />;
 }
