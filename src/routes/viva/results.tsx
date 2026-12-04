@@ -8,6 +8,7 @@ import type { Evaluation, QuestionResult } from "@/lib/viva/types";
 import jsPDF from "jspdf";
 import { requireVivaAccess } from "@/lib/viva/guard";
 import { Eyebrow, VivaShell, vivaCard } from "@/components/viva/Shell";
+import { VERDICT_TEXT, followUpOutcome, niceTopic, topicResults, verdictOf, type Verdict } from "@/lib/viva/dashboardData";
 
 export const Route = createFileRoute("/viva/results")({
   ssr: false, // the token lives in sessionStorage, so the check must run in the browser
@@ -23,11 +24,15 @@ function performanceLabel(score: number) {
   return { label: "Needs a lot of practice", color: "bg-rose-100 text-rose-800" };
 }
 
-const verdict = (q: QuestionResult) =>
-  q.is_correct ? "Correct" : q.status === "partially_correct" ? "Partly correct" : "Incorrect";
+const verdict = (q: QuestionResult) => VERDICT_TEXT[verdictOf(q)];
 
-const raisedNote = (q: QuestionResult) =>
-  q.score_before_follow_up != null ? ` Raised by the follow-up from ${q.score_before_follow_up}/10` : "";
+const VERDICT_STYLE: Record<Verdict, string> = {
+  correct: "bg-emerald-100 text-emerald-800",
+  partly: "bg-amber-100 text-amber-800",
+  incorrect: "bg-rose-100 text-rose-800",
+};
+const BAR: Record<Verdict, string> = { correct: "bg-emerald-500", partly: "bg-amber-500", incorrect: "bg-rose-500" };
+const topicVerdict = (pct: number): Verdict => (pct >= 70 ? "correct" : pct > 0 ? "partly" : "incorrect");
 
 function ResultsPage() {
   const navigate = useNavigate();
@@ -133,7 +138,7 @@ function ResultsPage() {
 
       doc.setFont("helvetica", "normal");
       doc.setFontSize(11);
-      doc.text(`Result: ${verdict(q)} (Score: ${q.score}/10)${raisedNote(q)}`, 14, y);
+      doc.text(`Result: ${verdict(q)} (Score: ${q.score}/10)${q.follow_up ? ` ${followUpOutcome(q)}` : ""}`, 14, y);
       y += 6;
 
       const feedbackLines = doc.splitTextToSize(q.feedback, 180);
@@ -168,6 +173,9 @@ function ResultsPage() {
 
   const performance = performanceLabel(evaluation.overall_score);
   const RING = 2 * Math.PI * 54;
+  const counts = { correct: 0, partly: 0, incorrect: 0 };
+  evaluation.questions.forEach((q) => counts[verdictOf(q)]++);
+  const topics = topicResults(evaluation.questions);
 
   return (
     <VivaShell>
@@ -210,30 +218,73 @@ function ResultsPage() {
         </div>
       </motion.div>
 
+      <div className="mt-8 grid gap-5 md:grid-cols-2">
+        <div className={`${vivaCard} p-6`}>
+          <Eyebrow>AT A GLANCE</Eyebrow>
+          <p className="mt-3 text-sm font-semibold text-navy/70 dark:text-cream/70">
+            {counts.correct} correct · {counts.partly} partly correct · {counts.incorrect} incorrect
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2" aria-label="Jump to a question">
+            {evaluation.questions.map((q, i) => (
+              <button
+                type="button"
+                key={q.question_id}
+                onClick={() => document.getElementById(`q-${i + 1}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                title={`Q${i + 1}: ${verdict(q)}, ${q.score}/10`}
+                aria-label={`Question ${i + 1}: ${verdict(q)}, ${q.score} out of 10`}
+                className={`grid h-10 w-10 place-items-center rounded-xl text-sm font-extrabold transition hover:-translate-y-0.5 ${VERDICT_STYLE[verdictOf(q)]}`}
+              >
+                {i + 1}
+              </button>
+            ))}
+          </div>
+          <p className="mt-3 text-xs text-muted-foreground">Tap a number to jump to that question.</p>
+        </div>
+
+        {topics.length > 0 && (
+          <div className={`${vivaCard} p-6`}>
+            <Eyebrow>BY TOPIC</Eyebrow>
+            <ul className="mt-4 space-y-3">
+              {topics.map((t) => (
+                <li key={t.topic}>
+                  <div className="flex items-baseline justify-between gap-3 text-sm">
+                    <span className="min-w-0 truncate font-semibold text-navy dark:text-cream" title={niceTopic(t.topic)}>
+                      {niceTopic(t.topic)}
+                    </span>
+                    <span className="shrink-0 font-bold text-navy/70 dark:text-cream/70">
+                      {Math.round(t.pct)}% · {t.asked} question{t.asked === 1 ? "" : "s"}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-navy/10">
+                    <div className={`h-full rounded-full ${BAR[topicVerdict(t.pct)]}`} style={{ width: `${Math.max(3, t.pct)}%` }} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+
       <h3 className="mb-5 mt-12 text-2xl font-extrabold text-navy dark:text-cream">Question by question</h3>
       <div className="space-y-5">
         {evaluation.questions.map((q, i) => (
           <motion.div
+            id={`q-${i + 1}`}
             key={q.question_id}
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: i * 0.07 }}
-            className={`${vivaCard} p-6`}
+            className={`${vivaCard} scroll-mt-24 p-6`}
           >
+            {q.topic && (
+              <p className="mb-2 text-xs font-extrabold tracking-widest text-navy/45 dark:text-cream/45">{niceTopic(q.topic).toUpperCase()}</p>
+            )}
             <div className="flex flex-col justify-between gap-3 md:flex-row md:items-start">
               <div className="flex-1 font-bold text-navy dark:text-cream">
                 <span className="mr-2 text-orange">Q{i + 1}.</span>
                 {q.question}
               </div>
-              <span
-                className={`shrink-0 self-start rounded-full px-4 py-1.5 text-sm font-bold ${
-                  q.is_correct
-                    ? "bg-emerald-100 text-emerald-800"
-                    : q.status === "partially_correct"
-                      ? "bg-amber-100 text-amber-800"
-                      : "bg-rose-100 text-rose-800"
-                }`}
-              >
+              <span className={`shrink-0 self-start rounded-full px-4 py-1.5 text-sm font-bold ${VERDICT_STYLE[verdictOf(q)]}`}>
                 {verdict(q)} · {q.score}/10
               </span>
             </div>
@@ -251,7 +302,9 @@ function ResultsPage() {
                   <span className="font-extrabold text-navy dark:text-cream">Your reply: </span>
                   {q.follow_up_answer || <span className="italic text-navy/40">No reply</span>}
                 </p>
-                {raisedNote(q) && <p className="mt-2 font-bold text-emerald-700">{raisedNote(q).trim()}</p>}
+                <p className={`mt-2 font-bold ${q.score_before_follow_up != null ? "text-emerald-700" : "text-navy/60 dark:text-cream/60"}`}>
+                  {followUpOutcome(q)}
+                </p>
               </div>
             )}
             {q.feedback && <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{q.feedback}</p>}

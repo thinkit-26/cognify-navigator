@@ -17,6 +17,7 @@ export interface VivaQuestion {
 export interface QuestionResult {
   question_id: number;
   question: string;
+  topic?: string | null;
   student_answer: string;
   score: number;
   is_correct: boolean;

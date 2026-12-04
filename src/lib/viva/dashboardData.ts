@@ -210,3 +210,30 @@ export function buildClassReport(sessions: Session[], answers: SlimAnswer[]): Cl
     struggling: topicStats(answers, doneIds).filter((t) => t.accuracy < WEAK_TOPIC_BELOW && t.total >= 3),
   };
 }
+
+// ---- one answer's result, for the results page and the dashboard ----
+
+export type Verdict = "correct" | "partly" | "incorrect";
+export const VERDICT_TEXT: Record<Verdict, string> = { correct: "Correct", partly: "Partly correct", incorrect: "Incorrect" };
+
+export const verdictOf = (a: { is_correct: boolean | null; score: number | null }): Verdict =>
+  a.is_correct ? "correct" : (a.score ?? 0) > 0 ? "partly" : "incorrect";
+
+/** What the follow-up did to the mark. The server only ever raises it, and records the mark before. */
+export function followUpOutcome(a: { follow_up_answer?: string | null; score_before_follow_up?: number | null; score: number | null }): string {
+  const now = a.score ?? 0;
+  if (a.score_before_follow_up != null) return `Your reply raised the mark from ${a.score_before_follow_up} to ${now}/10.`;
+  if (a.follow_up_answer?.trim()) return `Your reply didn't add enough, so the mark stayed at ${now}/10.`;
+  return `No reply was recorded, so the mark stayed at ${now}/10.`;
+}
+
+/** Marks per topic in one viva, weakest first. */
+export function topicResults(qs: { topic?: string | null; score: number | null }[]): { topic: string; asked: number; pct: number }[] {
+  const by = new Map<string, { asked: number; marks: number }>();
+  for (const q of qs) {
+    const t = q.topic || "Other";
+    const r = by.get(t) ?? { asked: 0, marks: 0 };
+    by.set(t, { asked: r.asked + 1, marks: r.marks + (q.score ?? 0) });
+  }
+  return [...by].map(([topic, r]) => ({ topic, asked: r.asked, pct: (r.marks / (r.asked * 10)) * 100 })).sort((a, b) => a.pct - b.pct);
+}
