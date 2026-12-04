@@ -370,6 +370,7 @@ function VivaPage() {
             onTranscriptChange={handleTranscriptChange}
             onTranscriptionDone={handleTranscriptionDone}
             onTranscriptionFailed={handleTranscriptionFailed}
+            answerTyped={() => !!typedRef.current.trim()}
           />
           <label className="flex flex-col">
             <span className="mb-2 flex h-7 items-center text-xs font-extrabold tracking-widest text-navy/50 dark:text-cream/50">

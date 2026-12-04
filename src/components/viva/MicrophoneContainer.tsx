@@ -26,6 +26,8 @@ interface Props {
    * "Processing" forever with the student's answer silently lost.
    */
   onTranscriptionFailed?: () => void;
+  /** True when the student typed an answer: typed text wins, so the audio is not sent to Deepgram. */
+  answerTyped?: () => boolean;
 }
 
 /** Maps a thrown transcription error onto the status we log. */
@@ -41,6 +43,7 @@ export default function MicrophoneContainer({
   onTranscriptChange,
   onTranscriptionDone,
   onTranscriptionFailed,
+  answerTyped,
 }: Props) {
   const [transcript, setTranscript] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -56,6 +59,14 @@ export default function MicrophoneContainer({
     async (_blobUrl: string, blob: Blob) => {
       setError(null);
       noteBlob(blob.size);
+
+      if (answerTyped?.()) {
+        // The typed answer is what gets marked, so transcribing the audio would only cost money.
+        noteTranscribe("typed", "");
+        onTranscriptChange(liveRef.current);
+        onTranscriptionDone?.();
+        return;
+      }
 
       try {
         const text = await transcribeAudio(blob);
@@ -77,7 +88,7 @@ export default function MicrophoneContainer({
         onTranscriptionFailed?.();
       }
     },
-    [onTranscriptChange, onTranscriptionDone, onTranscriptionFailed]
+    [onTranscriptChange, onTranscriptionDone, onTranscriptionFailed, answerTyped]
   );
 
   const { startRecording, stopRecording, error: micError } = useReactMediaRecorder({
