@@ -4,9 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useReactMediaRecorder } from "react-media-recorder";
 import Microphone from "./Microphone";
 import { transcribeAudio } from "@/lib/viva/api";
+import { liveTranscriptSupported, startLiveTranscript } from "@/lib/viva/liveTranscript";
 import {
   abortResponse,
-  currentResponseId,
   noteBlob,
   noteRecordingStart,
   noteRecordingStartFailed,
@@ -45,6 +45,12 @@ export default function MicrophoneContainer({
   const [transcript, setTranscript] = useState("");
   const [error, setError] = useState<string | null>(null);
   const prevPhase = useRef<RecordingPhase>(phase);
+  // What the browser heard live. Shown while speaking, and used if the server transcription fails.
+  const liveRef = useRef("");
+  const stopLive = useRef<(() => void) | null>(null);
+  // Set when capture really began; a refused mic never fires onStop, so stopping must not wait for it.
+  const started = useRef(false);
+  const [liveSupported] = useState(liveTranscriptSupported);
 
   const handleStop = useCallback(
     async (_blobUrl: string, blob: Blob) => {
@@ -52,13 +58,20 @@ export default function MicrophoneContainer({
       noteBlob(blob.size);
 
       try {
-        const text = await transcribeAudio(blob, currentResponseId() ?? undefined);
+        const text = await transcribeAudio(blob);
         noteTranscribe(text.trim() ? "ok" : "empty", text);
-        setTranscript(text);
-        onTranscriptChange(text);
+        const answer = text.trim() ? text : liveRef.current;
+        setTranscript(answer);
+        onTranscriptChange(answer);
         onTranscriptionDone?.();
       } catch (err) {
         noteTranscribe(classifyTranscribeError(err), "");
+        if (liveRef.current.trim()) {
+          // The server could not transcribe, but the browser heard the answer: keep it.
+          onTranscriptChange(liveRef.current);
+          onTranscriptionDone?.();
+          return;
+        }
         setError(err instanceof Error ? err.message : "Failed to transcribe audio");
         onTranscriptionFailed?.();
       }
@@ -66,8 +79,11 @@ export default function MicrophoneContainer({
     [onTranscriptChange, onTranscriptionDone, onTranscriptionFailed]
   );
 
-  const { startRecording, stopRecording } = useReactMediaRecorder({
+  const { startRecording, stopRecording, error: micError } = useReactMediaRecorder({
     audio: true,
+    onStart: () => {
+      started.current = true;
+    },
     onStop: handleStop,
   });
 
@@ -80,6 +96,12 @@ export default function MicrophoneContainer({
       setTranscript("");
       setError(null);
       onTranscriptChange("");
+      liveRef.current = "";
+      started.current = false;
+      stopLive.current = startLiveTranscript((text) => {
+        liveRef.current = text;
+        setTranscript(text);
+      });
       // startRecording() awaits getUserMedia, so stamp capture time when it
       // actually resolves rather than when we asked for it.
       void Promise.resolve(startRecording()).then(
@@ -93,16 +115,34 @@ export default function MicrophoneContainer({
     }
 
     if (wasRecording && !isRecording) {
+      stopLive.current?.();
+      stopLive.current = null;
       noteRecordingStop();
-      stopRecording();
+      if (started.current) {
+        stopRecording();
+      } else {
+        // The mic never started (refused or missing), so no audio will arrive. Go on with what
+        // the page has: a typed answer, or nothing (the page then asks once more).
+        onTranscriptChange(liveRef.current);
+        onTranscriptionDone?.();
+      }
     }
 
     prevPhase.current = phase;
-  }, [phase, startRecording, stopRecording, onTranscriptChange, onTranscriptionFailed]);
+  }, [phase, startRecording, stopRecording, onTranscriptChange, onTranscriptionDone, onTranscriptionFailed]);
 
   // Capture still live when this recorder goes away: record why and flush, so
   // the loss shows up as an anomaly instead of vanishing. No-op once closed.
-  useEffect(() => () => abortResponse("unmount"), []);
+  useEffect(
+    () => () => {
+      stopLive.current?.();
+      abortResponse("unmount");
+    },
+    [],
+  );
 
-  return <Microphone phase={phase} transcript={transcript} error={error} />;
+  const shownError =
+    error ?? (micError ? "We can't use your microphone. Please type your answer in the box below." : null);
+
+  return <Microphone phase={phase} transcript={transcript} error={shownError} liveSupported={liveSupported} />;
 }

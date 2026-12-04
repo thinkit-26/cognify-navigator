@@ -14,7 +14,6 @@ import appCss from "../styles.css?url";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
-import { AltModeListener } from "@/lib/alt-mode";
 import { AuthProvider } from "@/lib/auth-context";
 
 
@@ -153,7 +152,6 @@ function RootComponent() {
       </main>
       {!hideChrome && <Footer />}
       {!hideChrome && <WhatsAppButton />}
-      <AltModeListener />
     </QueryClientProvider>
   );
 }

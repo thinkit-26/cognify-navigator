@@ -145,6 +145,15 @@
 .vr .q { padding: 10px 12px; margin-bottom: 8px; border-radius: 10px; background: #f6f8fa; font-size: 13px; line-height: 1.5; }
 .vr .q p { margin: 0; }
 .vr .q .fb { font: 400 12px var(--mono); margin-top: 6px; }
+.vr .q .teacher { color: var(--accent); }
+.vr .linkbtn { margin-top: 6px; padding: 0; border: 0; background: none; color: var(--accent); font: 500 12px var(--sans); cursor: pointer; text-decoration: underline; }
+.vr .markedit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.vr .markedit input { flex: 1 1 200px; height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: 400 13px var(--sans); }
+.vr .markedit input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.vr .log { list-style: none; margin: 0; padding: 0; font-size: 13px; line-height: 1.5; }
+.vr .log li { padding: 8px 0; border-top: 1px solid var(--line); }
+.vr .log li:first-child { border-top: 0; }
+.vr .log small { display: block; font: 400 12px var(--mono); color: var(--soft); }
 
 @media (max-width: 1024px) {
   .vr .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }

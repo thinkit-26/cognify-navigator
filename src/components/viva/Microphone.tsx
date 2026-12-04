@@ -9,9 +9,10 @@ interface Props {
   phase: Phase;
   transcript: string;
   error: string | null;
+  liveSupported: boolean;
 }
 
-export default function Microphone({ phase, transcript, error }: Props) {
+export default function Microphone({ phase, transcript, error, liveSupported }: Props) {
   const listening = phase === "recording";
 
   return (
@@ -55,7 +56,7 @@ export default function Microphone({ phase, transcript, error }: Props) {
       </div>
 
       {error && (
-        <div className="text-red-500 text-sm text-center">Error: {error}</div>
+        <div className="text-red-500 text-sm text-center">{error}</div>
       )}
 
       <div className="w-full max-w-2xl">
@@ -66,7 +67,9 @@ export default function Microphone({ phase, transcript, error }: Props) {
           <p className="text-navy dark:text-cream leading-relaxed">
             {transcript || (
               <span className="text-navy/40 italic">
-                Your spoken answer will appear here...
+                {liveSupported
+                  ? "Your words will appear here as you speak..."
+                  : "Your spoken answer will appear here when you finish..."}
               </span>
             )}
           </p>

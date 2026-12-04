@@ -1,6 +1,5 @@
 import os
 
-os.environ.setdefault("VIVA_TOKEN_SECRET", "test-secret")
 os.environ.pop("GEMINI_API_KEY", None)  # keyword grader only
 
 from services.grader import (
@@ -49,10 +48,25 @@ def test_follow_up_leaking_the_key_is_replaced():
 
 
 def _session():
-    return VivaSession([
+    s = VivaSession([
         {"id": 1, "question": Q, "answer": KEY, "topic": "T", "chapter": "C", "chapter_no": 1, "diagram_required": False},
         {"id": 2, "question": "Q2", "answer": "A2", "topic": "T", "chapter": "C", "chapter_no": 1, "diagram_required": False},
     ])
+    s.user_id = "student-1"
+    return s
+
+
+def _client(as_user="student-1"):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from api.viva import router
+    from core.auth import current_student
+
+    app = FastAPI()
+    app.include_router(router)
+    app.dependency_overrides[current_student] = lambda: as_user
+    return TestClient(app)
 
 
 def partial(*_):
@@ -86,18 +100,17 @@ def test_empty_reply_keeps_first_mark_without_grading():
 
 
 def test_api_follow_up_flow():
-    from fastapi import FastAPI
-    from fastapi.testclient import TestClient
-
-    from api.viva import router
     from services.session_manager import session_manager
 
     s = _session()
     session_manager.sessions[s.session_id] = s
-    app = FastAPI()
-    app.include_router(router)
-    c = TestClient(app)
+    c = _client()
     sid = s.session_id
+
+    # Another signed-in student cannot touch this viva.
+    other = _client("student-2")
+    assert other.get(f"/viva/question/{sid}").status_code == 404
+    assert other.post("/viva/answer", json={"session_id": sid, "question_id": 1, "answer": "x"}).status_code == 404
 
     assert c.post("/viva/follow-up", json={"session_id": sid, "question_id": 1, "reply": "x"}).status_code == 409
 
@@ -117,3 +130,14 @@ def test_api_follow_up_flow():
     assert c.post("/viva/answer", json={"session_id": sid, "question_id": 2, "answer": ""}).json()["status"] == "completed"
     ev = c.get(f"/viva/evaluation/{sid}").json()["evaluation"]
     assert (ev["overall_score"], ev["correct_count"], ev["questions"][0]["follow_up"]) == (50, 1, GENERIC_FOLLOW_UP)
+
+
+def test_older_pages_without_question_id_never_get_a_follow_up():
+    from services.session_manager import session_manager
+
+    s = _session()
+    session_manager.sessions[s.session_id] = s
+    r = _client().post("/viva/answer", json={"session_id": s.session_id,
+                                                   "answer": "equal number atoms element reactant product sides"}).json()
+    assert r["status"] == "running" and r["next_question"]["id"] == 2
+    assert s.answers[0]["status"] == "partially_correct" and s.pending is None

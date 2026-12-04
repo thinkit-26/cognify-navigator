@@ -4,7 +4,8 @@ import { motion } from "framer-motion";
 import Button from "@/components/viva/Button";
 import MicrophoneContainer, { RecordingPhase } from "@/components/viva/MicrophoneContainer";
 import { getQuestion, submitAnswer, submitFollowUp } from "@/lib/viva/api";
-import { logAnswer } from "@/lib/viva/log";
+import { logFlag, type FlagKind } from "@/lib/viva/log";
+import { speak } from "@/lib/viva/speech";
 import {
   beginResponse,
   endResponse,
@@ -47,8 +48,10 @@ function VivaPage() {
   const [phase, setPhase] = useState<RecordingPhase>("reading");
   const [timeLeft, setTimeLeft] = useState(MIN_READING_TIME);
 
-  const [transcript, setTranscript] = useState("");
   const transcriptRef = useRef("");
+  // Typed instead of (or as well as) speaking. Typed text wins over the transcript.
+  const [typed, setTyped] = useState("");
+  const typedRef = useRef("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -57,6 +60,9 @@ function VivaPage() {
   const [notice, setNotice] = useState<string | null>(null);
   // The server's one follow-up question for a partly right answer. The reply goes to /viva/follow-up.
   const [followUp, setFollowUp] = useState<string | null>(null);
+  // True while the question is read aloud; recording waits for it so the mic never hears the bot.
+  const [speaking, setSpeaking] = useState(false);
+  const voiceWarned = useRef(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -64,8 +70,9 @@ function VivaPage() {
   }, []);
 
   function resetToReading(questionText: string) {
-    setTranscript("");
     transcriptRef.current = "";
+    setTyped("");
+    typedRef.current = "";
     setPhase("reading");
     setTimeLeft(computeReadingTime(questionText));
   }
@@ -109,12 +116,50 @@ function VivaPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId]);
 
+  // Integrity flags for the teacher (not penalties): leaving the tab, leaving full screen, pasting.
+  const questionNumberRef = useRef(1);
+  questionNumberRef.current = questionNumber;
+  useEffect(() => {
+    if (!sessionId) return;
+    let sent = 0;
+    const flag = (kind: FlagKind, detail?: string) => {
+      if (sent++ < 200) void logFlag(sessionId, kind, questionNumberRef.current, detail);
+    };
+    const onVisibility = () => document.visibilityState === "hidden" && flag("tab_hidden");
+    const onFullscreen = () => !document.fullscreenElement && flag("left_fullscreen");
+    // Only the length is kept, never the pasted text.
+    const onPaste = (e: ClipboardEvent) => flag("paste", `${e.clipboardData?.getData("text").length ?? 0} characters`);
+    document.addEventListener("visibilitychange", onVisibility);
+    document.addEventListener("fullscreenchange", onFullscreen);
+    document.addEventListener("paste", onPaste);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      document.removeEventListener("fullscreenchange", onFullscreen);
+      document.removeEventListener("paste", onPaste);
+    };
+  }, [sessionId]);
+
+  // Read the question (or follow-up) aloud each time a reading phase starts.
+  const spokenText = followUp ?? question?.question;
+  useEffect(() => {
+    if (phase !== "reading" || !spokenText) return;
+    setSpeaking(true);
+    return speak(spokenText, (spoke) => {
+      setSpeaking(false);
+      if (!spoke && !voiceWarned.current) {
+        voiceWarned.current = true;
+        setNotice("This browser can't read questions aloud, so please read each one on screen.");
+      }
+    });
+  }, [phase, spokenText, question?.id]);
+
   // Master countdown — advances phase automatically when it hits 0
   useEffect(() => {
     if (phase === "processing") return;
 
     if (timeLeft <= 0) {
       if (phase === "reading") {
+        if (speaking) return; // still reading the question aloud
         setPhase("recording");
         setTimeLeft(ANSWER_TIME);
       } else if (phase === "recording") {
@@ -128,18 +173,19 @@ function VivaPage() {
 
     const timer = setTimeout(() => setTimeLeft((t) => t - 1), 1000);
     return () => clearTimeout(timer);
-  }, [timeLeft, phase]);
+  }, [timeLeft, phase, speaking]);
 
   function handleTranscriptChange(text: string) {
-    setTranscript(text);
     transcriptRef.current = text;
   }
 
   async function handleTranscriptionDone() {
     if (!sessionId || !question || isSubmitting) return;
 
+    const spoken = typedRef.current.trim() || transcriptRef.current.trim();
+
     // An empty reply to a follow-up just keeps the first mark, so it is not asked again.
-    if (!followUp && !transcriptRef.current.trim() && emptyRetriedFor.current !== questionNumber) {
+    if (!followUp && !spoken && emptyRetriedFor.current !== questionNumber) {
       emptyRetriedFor.current = questionNumber;
       setNotice("We couldn't hear your answer. Check your microphone and try again.");
       handleTranscriptionFailed();
@@ -147,7 +193,6 @@ function VivaPage() {
     }
     setIsSubmitting(true);
 
-    const spoken = transcriptRef.current.trim();
     const answerToSubmit = followUp ? spoken : spoken || "No answer recorded";
 
     try {
@@ -156,9 +201,6 @@ function VivaPage() {
         ? await submitFollowUp(sessionId, question.id, answerToSubmit)
         : await submitAnswer(sessionId, question.id, answerToSubmit);
       noteSubmit(true, performance.now() - submitStartedAt);
-      if (!followUp && response.status !== "already_answered") {
-        void logAnswer(sessionId, question, questionNumber, answerToSubmit);
-      }
 
       // Close this answer's diagnostic line before the next question opens one.
       endResponse();
@@ -204,6 +246,11 @@ function VivaPage() {
   // and return to reading so the student answers again instead of sitting on a
   // permanently disabled "Processing" screen.
   function handleTranscriptionFailed() {
+    // The audio could not be transcribed, but a typed answer does not need it.
+    if (typedRef.current.trim()) {
+      void handleTranscriptionDone();
+      return;
+    }
     endResponse();
     if (sessionId && question) {
       beginQuestionLog(question, questionNumber);
@@ -279,7 +326,7 @@ function VivaPage() {
             <div className="text-center">
               <div className="font-mono text-3xl font-black text-navy dark:text-cream">{formatTime(timeLeft)}</div>
               <div className="text-[10px] font-extrabold tracking-widest text-navy/50 dark:text-cream/50">
-                {phase === "reading" ? "READING" : "LEFT"}
+                {phase === "reading" ? (speaking ? "SPEAKING" : "READING") : "LEFT"}
               </div>
             </div>
           </div>
@@ -292,6 +339,23 @@ function VivaPage() {
             onTranscriptionDone={handleTranscriptionDone}
             onTranscriptionFailed={handleTranscriptionFailed}
           />
+          <label className="mx-auto mt-4 block w-full max-w-2xl">
+            <span className="text-xs font-extrabold tracking-widest text-navy/50 dark:text-cream/50">
+              OR TYPE YOUR ANSWER
+            </span>
+            <textarea
+              value={typed}
+              onChange={(e) => {
+                setTyped(e.target.value);
+                typedRef.current = e.target.value;
+              }}
+              disabled={phase !== "recording"}
+              maxLength={2000}
+              rows={3}
+              placeholder={phase === "recording" ? "Type here if you can't speak. Typed text is used instead of speech." : "You can type once the timer starts."}
+              className="mt-2 w-full resize-y rounded-2xl border border-border bg-background p-4 text-navy outline-none focus:border-orange disabled:opacity-50 dark:text-cream"
+            />
+          </label>
         </div>
       </motion.div>
 

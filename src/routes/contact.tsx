@@ -3,7 +3,6 @@ import { useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Section, Reveal } from "@/components/Section";
 import { MapPin, Phone, Mail, MessageCircle, ArrowRight } from "lucide-react";
-import { motion } from "framer-motion";
 import { CutButton, CutLink } from "@/components/CutButton";
 import { sendContactEnquiry } from "@/lib/contact.functions";
 
@@ -26,8 +25,6 @@ const SUBJECTS_BY_CLASS: Record<string, string[]> = {
   "11": ["Physics", "Chemistry", "Maths", "Economics"],
   "12": ["Physics", "Chemistry", "Maths", "Economics"],
 };
-
-const RECIPIENTS = ["thinkitedu@gmail.com", "thecognifyinstitute@gmail.com"];
 
 function Contact() {
   const navigate = useNavigate();

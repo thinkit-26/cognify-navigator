@@ -4,6 +4,11 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from api.routes import router
+from core.supabase import supabase_conf
+
+# Fail at startup, not open: sign-ins are checked with Supabase, and results are saved there.
+if not supabase_conf():
+    raise RuntimeError("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set in .env.")
 
 app = FastAPI(
     title="AI Oral Viva Backend",

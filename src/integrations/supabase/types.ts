@@ -161,8 +161,10 @@ export type Database = {
           question_number: number | null
           score: number | null
           score_before_follow_up: number | null
+          score_before_teacher: number | null
           session_id: string
           student_answer: string
+          teacher_reason: string | null
           topic: string | null
           user_id: string
         }
@@ -180,8 +182,10 @@ export type Database = {
           question_number?: number | null
           score?: number | null
           score_before_follow_up?: number | null
+          score_before_teacher?: number | null
           session_id: string
           student_answer: string
+          teacher_reason?: string | null
           topic?: string | null
           user_id: string
         }
@@ -199,10 +203,81 @@ export type Database = {
           question_number?: number | null
           score?: number | null
           score_before_follow_up?: number | null
+          score_before_teacher?: number | null
           session_id?: string
           student_answer?: string
+          teacher_reason?: string | null
           topic?: string | null
           user_id?: string
+        }
+        Relationships: []
+      }
+      viva_flags: {
+        Row: {
+          at: string
+          detail: string | null
+          id: number
+          kind: string
+          question_number: number | null
+          session_id: string
+          user_id: string
+        }
+        Insert: {
+          at?: string
+          detail?: string | null
+          id?: never
+          kind: string
+          question_number?: number | null
+          session_id: string
+          user_id: string
+        }
+        Update: {
+          at?: string
+          detail?: string | null
+          id?: never
+          kind?: string
+          question_number?: number | null
+          session_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      viva_mark_changes: {
+        Row: {
+          answer_id: string
+          changed_at: string
+          changed_by: string
+          id: string
+          new_score: number
+          old_score: number | null
+          question: string
+          reason: string
+          session_id: string
+          student_id: string
+        }
+        Insert: {
+          answer_id: string
+          changed_at?: string
+          changed_by: string
+          id?: string
+          new_score: number
+          old_score?: number | null
+          question: string
+          reason: string
+          session_id: string
+          student_id: string
+        }
+        Update: {
+          answer_id?: string
+          changed_at?: string
+          changed_by?: string
+          id?: string
+          new_score?: number
+          old_score?: number | null
+          question?: string
+          reason?: string
+          session_id?: string
+          student_id?: string
         }
         Relationships: []
       }
@@ -252,10 +327,13 @@ export type Database = {
         Row: {
           chapters: number[]
           completed_at: string | null
+          current_index: number
           correct_count: number | null
           id: string
           overall_feedback: string | null
           overall_score: number | null
+          pending: Json | null
+          question_ids: number[] | null
           session_id: string
           started_at: string
           status: string
@@ -266,10 +344,13 @@ export type Database = {
         Insert: {
           chapters?: number[]
           completed_at?: string | null
+          current_index?: number
           correct_count?: number | null
           id?: string
           overall_feedback?: string | null
           overall_score?: number | null
+          pending?: Json | null
+          question_ids?: number[] | null
           session_id: string
           started_at?: string
           status?: string
@@ -280,10 +361,13 @@ export type Database = {
         Update: {
           chapters?: number[]
           completed_at?: string | null
+          current_index?: number
           correct_count?: number | null
           id?: string
           overall_feedback?: string | null
           overall_score?: number | null
+          pending?: Json | null
+          question_ids?: number[] | null
           session_id?: string
           started_at?: string
           status?: string
@@ -304,6 +388,10 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      viva_change_mark: {
+        Args: { p_answer_id: string; p_reason: string; p_score: number }
+        Returns: Json
       }
     }
     Enums: {

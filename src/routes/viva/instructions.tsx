@@ -2,9 +2,8 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import Button from "@/components/viva/Button";
-import { Mic, Clock, BrainCircuit, CheckCircle2 } from "lucide-react";
+import { Mic, Clock, BrainCircuit, CheckCircle2, ShieldCheck } from "lucide-react";
 import { startViva } from "@/lib/viva/api";
-import { logSessionStart } from "@/lib/viva/log";
 import { useExamLock } from "@/lib/viva/useExamLock";
 import { requireVivaAccess } from "@/lib/viva/guard";
 import { Eyebrow, VivaShell, vivaCard } from "@/components/viva/Shell";
@@ -24,9 +23,10 @@ function InstructionsPage() {
 
   const rules = [
     { icon: <Mic className="h-6 w-6" />, text: "Allow microphone access when prompted. Recording starts automatically for each question." },
-    { icon: <Clock className="h-6 w-6" />, text: "You'll get a few seconds to read each question before recording begins." },
+    { icon: <Clock className="h-6 w-6" />, text: "Each question is read aloud, then recording begins." },
     { icon: <BrainCircuit className="h-6 w-6" />, text: "You have up to 45 seconds to answer. Click Next when you're done, or it advances automatically." },
     { icon: <CheckCircle2 className="h-6 w-6" />, text: "Speak clearly. Your responses are evaluated automatically." },
+    { icon: <ShieldCheck className="h-6 w-6" />, text: "Stay on this tab and in full screen. Leaving it, or pasting text, is noted for your teacher." },
   ];
 
   // Nothing selected (opened directly, or the picks were cleared after a finished viva): start over at the chapters.
@@ -60,9 +60,7 @@ function InstructionsPage() {
       const session = await startViva(chapters, topics);
 
       localStorage.setItem("sessionId", session.session_id);
-      void logSessionStart(session.session_id, chapters, topics, session.total_questions);
-
-      lockExam();
+      lockExam(); // while the click still allows full screen
       navigate({ to: "/viva/viva" });
     } catch {
       setStarting(false);
@@ -76,7 +74,7 @@ function InstructionsPage() {
       <h1 className="mt-3 text-balance text-4xl font-extrabold leading-[1.05] text-navy dark:text-cream md:text-5xl">
         Before you <span className="text-gradient-warm">begin.</span>
       </h1>
-      <p className="mt-4 max-w-xl text-lg text-muted-foreground">Four things to know. The viva takes a few minutes.</p>
+      <p className="mt-4 max-w-xl text-lg text-muted-foreground">Five things to know. The viva takes a few minutes.</p>
 
       <div className="mt-10 grid gap-5 md:grid-cols-2">
         {rules.map((rule, i) => (
