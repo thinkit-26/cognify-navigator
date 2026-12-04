@@ -48,7 +48,6 @@ function VivaPage() {
   const [phase, setPhase] = useState<RecordingPhase>("reading");
   const [timeLeft, setTimeLeft] = useState(MIN_READING_TIME);
 
-  const [transcript, setTranscript] = useState("");
   const transcriptRef = useRef("");
   // Typed instead of (or as well as) speaking. Typed text wins over the transcript.
   const [typed, setTyped] = useState("");
@@ -71,7 +70,6 @@ function VivaPage() {
   }, []);
 
   function resetToReading(questionText: string) {
-    setTranscript("");
     transcriptRef.current = "";
     setTyped("");
     typedRef.current = "";
@@ -178,7 +176,6 @@ function VivaPage() {
   }, [timeLeft, phase, speaking]);
 
   function handleTranscriptChange(text: string) {
-    setTranscript(text);
     transcriptRef.current = text;
   }
 

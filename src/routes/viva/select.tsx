@@ -8,7 +8,7 @@ import Button from "@/components/viva/Button";
 import { getChapters } from "@/lib/viva/api";
 import type { Chapter } from "@/lib/viva/types";
 import { requireVivaAccess } from "@/lib/viva/guard";
-import { Eyebrow, VivaShell, vivaCard, vivaPill } from "@/components/viva/Shell";
+import { VivaShell, vivaCard, vivaPill } from "@/components/viva/Shell";
 
 export const Route = createFileRoute("/viva/select")({
   ssr: false, // the token lives in sessionStorage, so the check must run in the browser

@@ -85,11 +85,6 @@ export function beginResponse(init: {
   return active;
 }
 
-/** Correlation id for the backend's X-Viva-Response-Id header. */
-export function currentResponseId(): string | null {
-  return active?.responseId ?? null;
-}
-
 /** Record why the parent page decided to stop capture. Only sets once. */
 export function noteStopReason(reason: StopReason): void {
   if (!active || active.stopReason) return;
