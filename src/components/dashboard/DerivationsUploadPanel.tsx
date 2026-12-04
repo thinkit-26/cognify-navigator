@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { SkeletonRows } from "@/components/Skeleton";
 import { withTimeout } from "@/lib/withTimeout";
 import { AdminGate } from "@/components/dashboard/AdminGate";
 import { FilePill } from "@/components/dashboard/FilePill";
@@ -55,9 +56,13 @@ function DerivationsForm() {
 
   const subjects = cls ? PYQ_SUBJECTS[cls] : [];
 
+  const [listing, setListing] = useState(false);
   const refresh = () => {
-    if (cls && subject) listDerivations(cls, subject).then(setExisting, () => setExisting([]));
-    else setExisting([]);
+    if (!cls || !subject) return setExisting([]);
+    setListing(true);
+    listDerivations(cls, subject)
+      .then(setExisting, () => setExisting([]))
+      .finally(() => setListing(false));
   };
   useEffect(refresh, [cls, subject]);
 
@@ -343,7 +348,8 @@ function DerivationsForm() {
           <h2 className="text-lg font-black text-navy dark:text-cream">
             Uploaded, chapter by chapter ({existing.length})
           </h2>
-          {options.map((o) => {
+          {listing && <SkeletonRows count={4} row="h-10 rounded-2xl" className="space-y-2" />}
+          {!listing && options.map((o) => {
             const items = itemsOf(o);
             const heading = `${o.no != null ? `${o.no}. ` : ""}${o.name}`;
             if (!items.length) {

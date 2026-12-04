@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { SkeletonRows } from "@/components/Skeleton";
 import { withTimeout } from "@/lib/withTimeout";
 
 const field =
@@ -43,7 +44,7 @@ export function AdminGate({ reason, children }: { reason: string; children: Reac
     checkAdmin();
   };
 
-  if (isAdmin === null) return <p className="text-navy/60 dark:text-cream/60">Checking access…</p>;
+  if (isAdmin === null) return <SkeletonRows count={3} row="h-24 rounded-3xl" />;
   if (!isAdmin) {
     return (
       <form onSubmit={signIn} className="max-w-sm space-y-3">
