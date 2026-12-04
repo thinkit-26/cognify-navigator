@@ -278,8 +278,8 @@ function VivaPage() {
   const RING = 2 * Math.PI * 44;
 
   return (
-    <VivaShell step={3}>
-      <div className="mb-8 flex items-center justify-between gap-4">
+    <VivaShell step={3} wide compact>
+      <div className="mb-4 flex items-center justify-between gap-4">
         <Eyebrow>
           QUESTION {questionNumber} OF {totalQuestions}
         </Eyebrow>
@@ -294,20 +294,20 @@ function VivaPage() {
         key={`${question.id}-${followUp ? "follow-up" : "question"}`}
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className={`${vivaCard} p-8 md:p-12`}
+        className={`${vivaCard} p-5 md:p-8`}
       >
-        {followUp && (
-          <div className="mb-4 text-center">
-            <Eyebrow>FOLLOW-UP QUESTION</Eyebrow>
-            <p className="mt-2 text-sm font-semibold text-navy/50 dark:text-cream/50">{question.question}</p>
+        <div className="flex items-start gap-4 md:gap-8">
+          <div className="min-w-0 flex-1">
+            {followUp && (
+              <div className="mb-2">
+                <Eyebrow>FOLLOW-UP QUESTION</Eyebrow>
+                <p className="mt-1 text-sm font-semibold text-navy/50 dark:text-cream/50">{question.question}</p>
+              </div>
+            )}
+            <h2 className="text-balance text-xl font-extrabold leading-snug text-navy dark:text-cream md:text-3xl">{shownText}</h2>
           </div>
-        )}
-        <h2 className="text-balance text-center text-2xl font-extrabold leading-snug text-navy dark:text-cream md:text-4xl">
-          {shownText}
-        </h2>
 
-        <div className="mt-10 flex flex-col items-center">
-          <div className="relative grid h-32 w-32 place-items-center">
+          <div className="relative grid h-20 w-20 shrink-0 place-items-center md:h-24 md:w-24">
             <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90" aria-hidden>
               <circle cx="50" cy="50" r="44" fill="none" strokeWidth="6" className="stroke-navy/10" />
               <circle
@@ -324,23 +324,23 @@ function VivaPage() {
               />
             </svg>
             <div className="text-center">
-              <div className="font-mono text-3xl font-black text-navy dark:text-cream">{formatTime(timeLeft)}</div>
-              <div className="text-[10px] font-extrabold tracking-widest text-navy/50 dark:text-cream/50">
+              <div className="font-mono text-lg font-black text-navy dark:text-cream md:text-xl">{formatTime(timeLeft)}</div>
+              <div className="text-[9px] font-extrabold tracking-widest text-navy/50 dark:text-cream/50">
                 {phase === "reading" ? (speaking ? "SPEAKING" : "READING") : "LEFT"}
               </div>
             </div>
           </div>
         </div>
 
-        <div className="mt-8">
+        <div className="mt-5 grid gap-4 md:mt-6 md:grid-cols-2">
           <MicrophoneContainer
             phase={phase}
             onTranscriptChange={handleTranscriptChange}
             onTranscriptionDone={handleTranscriptionDone}
             onTranscriptionFailed={handleTranscriptionFailed}
           />
-          <label className="mx-auto mt-4 block w-full max-w-2xl">
-            <span className="text-xs font-extrabold tracking-widest text-navy/50 dark:text-cream/50">
+          <label className="flex flex-col">
+            <span className="mb-2 flex h-7 items-center text-xs font-extrabold tracking-widest text-navy/50 dark:text-cream/50">
               OR TYPE YOUR ANSWER
             </span>
             <textarea
@@ -351,35 +351,34 @@ function VivaPage() {
               }}
               disabled={phase !== "recording"}
               maxLength={2000}
-              rows={3}
               placeholder={phase === "recording" ? "Type here if you can't speak. Typed text is used instead of speech." : "You can type once the timer starts."}
-              className="mt-2 w-full resize-y rounded-2xl border border-border bg-background p-4 text-navy outline-none focus:border-orange disabled:opacity-50 dark:text-cream"
+              className="h-28 w-full resize-none rounded-2xl border border-border bg-background p-4 text-navy outline-none focus:border-orange disabled:opacity-50 dark:text-cream md:h-36"
             />
           </label>
         </div>
-      </motion.div>
 
-      <div className="mt-8 flex items-center justify-between gap-4">
-        <div className="text-sm font-semibold text-navy/60 dark:text-cream/60">
-          {phase === "reading" &&
-            (notice ? (
-              <span className="text-orange">{notice}</span>
-            ) : followUp ? (
-              "Answer the follow-up. Recording starts automatically."
-            ) : (
-              "Read the question. Recording starts automatically."
-            ))}
-          {phase === "recording" && "Recording your answer..."}
-          {phase === "processing" && "Marking your answer..."}
+        <div className="mt-5 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between md:mt-6">
+          <div className="text-sm font-semibold text-navy/60 dark:text-cream/60">
+            {phase === "reading" &&
+              (notice ? (
+                <span className="text-orange">{notice}</span>
+              ) : followUp ? (
+                "Answer the follow-up. Recording starts automatically."
+              ) : (
+                "Read the question. Recording starts automatically."
+              ))}
+            {phase === "recording" && "Recording your answer..."}
+            {phase === "processing" && "Marking your answer..."}
+          </div>
+          <Button onClick={handleManualAdvance} disabled={phase !== "recording" || isSubmitting} className="shrink-0 px-8 py-3">
+            {phase === "processing"
+              ? "Marking..."
+              : questionNumber === totalQuestions
+                ? "Finish viva"
+                : "Next question"}
+          </Button>
         </div>
-        <Button onClick={handleManualAdvance} disabled={phase !== "recording" || isSubmitting} className="px-8 py-3">
-          {phase === "processing"
-            ? "Marking..."
-            : questionNumber === totalQuestions
-              ? "Finish viva"
-              : "Next question"}
-        </Button>
-      </div>
+      </motion.div>
     </VivaShell>
   );
 }

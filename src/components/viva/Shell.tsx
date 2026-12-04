@@ -53,6 +53,7 @@ export function VivaShell({
   actions,
   wide = false,
   full = false,
+  compact = false,
   back,
 }: {
   children: ReactNode;
@@ -60,14 +61,20 @@ export function VivaShell({
   actions?: ReactNode;
   wide?: boolean;
   full?: boolean;
+  /** Less space above the content, so a page fits on one screen (the live question page). */
+  compact?: boolean;
   /** Where the Back pill goes. Left off on the live question page, so a test is not left by accident. */
   back?: { to: "/" | "/viva/select" | "/viva/select-topic" | "/viva/history"; label?: string };
 }) {
   return (
     <div className="relative isolate min-h-screen bg-background">
       <div className="maze-bg absolute inset-0 -z-10 opacity-50" />
-      <Rocket className="pointer-events-none absolute right-[4%] top-28 -z-10 hidden h-24 w-24 opacity-40 lg:block" delay={1} />
-      <Star className="pointer-events-none absolute left-[6%] top-40 -z-10 hidden h-6 w-6 opacity-60 lg:block" delay={0.4} />
+      {!compact && (
+        <>
+          <Rocket className="pointer-events-none absolute right-[4%] top-28 -z-10 hidden h-24 w-24 opacity-40 lg:block" delay={1} />
+          <Star className="pointer-events-none absolute left-[6%] top-40 -z-10 hidden h-6 w-6 opacity-60 lg:block" delay={0.4} />
+        </>
+      )}
 
       <header className="relative z-10 border-b border-border/60 bg-white/80 backdrop-blur dark:bg-[#0a1224]/80">
         <div className={`mx-auto flex items-center justify-between gap-4 px-5 py-3 md:px-8 ${full ? "max-w-none" : "max-w-6xl"}`}>
@@ -87,7 +94,7 @@ export function VivaShell({
         </div>
       </header>
 
-      <main className={`mx-auto w-full px-5 py-10 md:px-8 md:py-14 ${full ? "max-w-none md:px-6" : wide ? "max-w-6xl" : "max-w-4xl"}`}>{children}</main>
+      <main className={`mx-auto w-full px-5 md:px-8 ${compact ? "py-4 md:py-6" : "py-10 md:py-14"} ${full ? "max-w-none md:px-6" : wide ? "max-w-6xl" : "max-w-4xl"}`}>{children}</main>
     </div>
   );
 }
