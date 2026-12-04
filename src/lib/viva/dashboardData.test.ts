@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildClassReport, flagSummary, followUpOutcome, topicResults, verdictOf } from "./dashboardData";
+import { buildClassReport, flagSummary, followUpOutcome, practicePlan, topicResults, verdictOf } from "./dashboardData";
 
 test("verdict comes from is_correct, then any marks at all", () => {
   assert.equal(verdictOf({ is_correct: true, score: 10 }), "correct");
@@ -62,4 +62,13 @@ test("flag summary counts flags per student, most first", () => {
   ]);
   assert.deepEqual(r[0].kinds, { paste: 1, tab_hidden: 1 });
   assert.equal(r[0].last, "2026-12-03T10:00:00Z");
+});
+
+test("practice plan keeps the weakest topics still in the bank, with their chapters", () => {
+  const bank = [
+    { chapter_no: 1, topics: ["REDOX", "DISPLACEMENT"] },
+    { chapter_no: 3, topics: ["LIGHT"] },
+  ];
+  assert.deepEqual(practicePlan(["LIGHT", "GONE", "REDOX", "DISPLACEMENT"], bank, 2), { topics: ["LIGHT", "REDOX"], chapters: [1, 3] });
+  assert.deepEqual(practicePlan(["GONE"], bank), { topics: [], chapters: [] });
 });

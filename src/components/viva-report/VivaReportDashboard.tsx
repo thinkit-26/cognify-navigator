@@ -1,5 +1,7 @@
 import { Children, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
+import { getChapters } from "@/lib/viva/api";
 import type { Tables } from "@/integrations/supabase/types";
 import { downloadVivaReport } from "@/lib/viva/report";
 import {
@@ -13,6 +15,7 @@ import {
   followUpOutcome,
   niceTopic,
   paperName,
+  practicePlan,
   verdictOf,
   prognosis,
   scoreColor,
@@ -289,7 +292,9 @@ function Attempt({ s, answers, onOpen, onChangeMark, flags }: {
   );
 }
 
-function StudentView({ name, classAvg, sessions, slim, loadAnswers, cache, onChangeMark, flags }: {
+type Practice = { start: (topics: string[]) => void; busy: boolean; message: string };
+
+function StudentView({ name, classAvg, sessions, slim, loadAnswers, cache, onChangeMark, flags, practice }: {
   name: string | null;
   classAvg: number | null;
   sessions: Session[];
@@ -298,6 +303,7 @@ function StudentView({ name, classAvg, sessions, slim, loadAnswers, cache, onCha
   cache: Record<string, Answer[]>;
   onChangeMark?: ChangeMark;
   flags?: Record<string, Flag[]>;
+  practice?: Practice; // the student's own dashboard only
 }) {
   const r = useMemo(() => buildStudentReport(sessions, slim), [sessions, slim]);
   const attempts = [...sessions].sort((a, b) => b.started_at.localeCompare(a.started_at));
@@ -338,6 +344,15 @@ function StudentView({ name, classAvg, sessions, slim, loadAnswers, cache, onCha
               ))}
             </ScrollList>
           ) : <p className="empty">No topic is under 75%.</p>}
+          {practice && r.weak.length > 0 && (
+            <div className="practice">
+              <button type="button" className="btn" disabled={practice.busy} onClick={() => practice.start(r.weak.map((t) => t.topic))}>
+                {practice.busy ? "Setting up..." : "Practise these topics"}
+              </button>
+              <span>A short viva on your weakest topics (up to 4).</span>
+              {practice.message && <p role="alert">{practice.message}</p>}
+            </div>
+          )}
         </Card>
         <Card title="Attempts">
           {attempts.length === 0 ? (
@@ -486,6 +501,29 @@ export function VivaReportDashboard({ mode }: { mode: "student" | "admin" }) {
   const [pdfBusy, setPdfBusy] = useState(false);
   const [changes, setChanges] = useState<MarkChange[]>([]);
   const [flags, setFlags] = useState<Record<string, Flag[]>>({});
+  const navigate = useNavigate();
+  const [practiceBusy, setPracticeBusy] = useState(false);
+  const [practiceMessage, setPracticeMessage] = useState("");
+
+  // A practice viva goes through the normal start: the picks are saved, then the instructions page starts it.
+  const startPractice = async (weakTopics: string[]) => {
+    setPracticeBusy(true);
+    setPracticeMessage("");
+    try {
+      const plan = practicePlan(weakTopics, await getChapters());
+      if (!plan.topics.length) {
+        setPracticeMessage("These topics aren't in the question bank any more. Pick topics from a new viva instead.");
+        return;
+      }
+      localStorage.setItem("selectedChapters", JSON.stringify(plan.chapters));
+      localStorage.setItem("selectedTopics", JSON.stringify(plan.topics));
+      navigate({ to: "/viva/instructions" });
+    } catch {
+      setPracticeMessage("We couldn't set up the practice viva. Check your internet connection and try again.");
+    } finally {
+      setPracticeBusy(false);
+    }
+  };
 
   useEffect(() => {
     (async () => {
@@ -631,6 +669,7 @@ export function VivaReportDashboard({ mode }: { mode: "student" | "admin" }) {
           cache={cache}
           onChangeMark={mode === "admin" ? changeMark : undefined}
           flags={mode === "admin" ? flags : undefined}
+          practice={mode === "student" ? { start: startPractice, busy: practiceBusy, message: practiceMessage } : undefined}
         />
       ))}
     </div>

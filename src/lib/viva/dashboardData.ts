@@ -289,3 +289,13 @@ export function flagSummary(sessions: Pick<Session, "session_id" | "user_id">[],
   }
   return [...out.values()].sort((a, b) => b.total - a.total || b.last.localeCompare(a.last));
 }
+
+// ---- practice viva on weak topics ----
+
+/** The weakest topics (up to `max`) that are still in the question bank, with the chapters they sit in. */
+export function practicePlan(weakTopics: string[], chapters: { chapter_no: number; topics: string[] }[], max = 4) {
+  const chapterOf = new Map<string, number>();
+  for (const c of chapters) for (const t of c.topics) if (!chapterOf.has(t)) chapterOf.set(t, c.chapter_no);
+  const topics = weakTopics.filter((t) => chapterOf.has(t)).slice(0, max);
+  return { topics, chapters: [...new Set(topics.map((t) => chapterOf.get(t)!))].sort((a, b) => a - b) };
+}

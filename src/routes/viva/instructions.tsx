@@ -7,6 +7,7 @@ import { startViva } from "@/lib/viva/api";
 import { useExamLock } from "@/lib/viva/useExamLock";
 import { requireVivaAccess } from "@/lib/viva/guard";
 import { Eyebrow, VivaError, VivaShell, vivaCard } from "@/components/viva/Shell";
+import { niceTopic } from "@/lib/viva/dashboardData";
 
 export const Route = createFileRoute("/viva/instructions")({
   ssr: false, // the token lives in sessionStorage, so the check must run in the browser
@@ -20,6 +21,7 @@ function InstructionsPage() {
   const { lockExam } = useExamLock();
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [topics, setTopics] = useState<string[]>([]);
 
   const rules = [
     { icon: <Mic className="h-5 w-5" />, text: "Allow microphone access when prompted. Recording starts automatically for each question." },
@@ -33,6 +35,7 @@ function InstructionsPage() {
   useEffect(() => {
     const picked = (key: string) => JSON.parse(localStorage.getItem(key) || "[]").length > 0;
     if (!picked("selectedChapters") || !picked("selectedTopics")) navigate({ to: "/viva/select", replace: true });
+    else setTopics(JSON.parse(localStorage.getItem("selectedTopics") || "[]"));
   }, [navigate]);
 
   async function handleStart() {
@@ -75,6 +78,11 @@ function InstructionsPage() {
         Before you <span className="text-gradient-warm">begin.</span>
       </h1>
       <p className="mt-2 max-w-xl text-muted-foreground md:text-lg">Five things to know. The viva takes a few minutes.</p>
+      {topics.length > 0 && (
+        <p className="mt-2 line-clamp-2 text-sm font-semibold text-navy/70 dark:text-cream/70" title={topics.map(niceTopic).join(", ")}>
+          Topics: {topics.map(niceTopic).join(", ")}
+        </p>
+      )}
 
       <div className="mt-4 grid gap-2 md:mt-6 md:grid-cols-2 md:gap-3 lg:grid-cols-3">
         {rules.map((rule, i) => (
