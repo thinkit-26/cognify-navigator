@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { adaptiveQuestionLimit, selectQuestions, type BankQuestion } from "./select";
 
 // The 81-question bank the viva started with (also seeded into viva_questions).
-const BANK: BankQuestion[] = JSON.parse(readFileSync("Oral_bot/backend/data/filtered_question_bank.json", "utf8"));
+const BANK: BankQuestion[] = JSON.parse(readFileSync("src/lib/viva/fixtures/question_bank.json", "utf8"));
 
 const topicsFor = (ch: number) => [...new Set(BANK.filter((q) => q.chapter_no === ch).map((q) => q.topic))].sort();
 const allChapters = () => [...new Set(BANK.map((q) => q.chapter_no))].sort((a, b) => a - b);
