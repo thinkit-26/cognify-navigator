@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { selectQuestions } from "@/lib/viva/select";
+import { keyTerms } from "@/lib/viva/grader";
 import { gradeAnswer, gradeWithFollowUp, summarise } from "@/lib/viva/marking";
 import type { Chapter, Evaluation, VivaQuestion } from "@/lib/viva/types";
 
@@ -328,24 +329,31 @@ export const vivaTranscribe = createServerFn({ method: "POST" })
     const file = data.get("file");
     if (!(file instanceof Blob) || file.size === 0) throw new Error("Empty audio file received.");
     if (file.size > MAX_AUDIO_BYTES) throw new Error("The recording is too long.");
-    return file;
+    const hint = data.get("hint");
+    return { file, hint: typeof hint === "string" ? hint : "" };
   })
-  .handler(async ({ data: file }): Promise<{ transcript: string }> => {
+  .handler(async ({ data: { file, hint } }): Promise<{ transcript: string }> => {
     const key = process.env.DEEPGRAM_API_KEY;
     if (!key) throw new Error("DEEPGRAM_API_KEY is not set on the server.");
     // DEEPGRAM_API_BASE exists so tests can point this at a stand-in; production leaves it unset.
     const base = process.env.DEEPGRAM_API_BASE || "https://api.deepgram.com";
-    const res = await fetch(`${base}/v1/listen?model=nova-3&smart_format=true&punctuate=true`, {
+    // Indian English, plus the question's own words as key terms so subject words ("chlorophyll",
+    // "iodine") are spelled right. Only the question: the answer key must not steer what is heard.
+    const params = new URLSearchParams({ model: "nova-3", language: "en-IN", smart_format: "true", punctuate: "true" });
+    for (const term of keyTerms(hint)) params.append("keyterm", term);
+    const res = await fetch(`${base}/v1/listen?${params}`, {
       method: "POST",
       headers: { Authorization: `Token ${key}`, "Content-Type": file.type || "audio/webm" },
       body: file,
       signal: AbortSignal.timeout(25_000),
     });
     if (!res.ok) {
-      console.error("viva transcribe: Deepgram answered", res.status);
+      const detail = (await res.text().catch(() => "")).slice(0, 300);
+      console.error("viva transcribe: Deepgram answered", res.status, file.type, file.size, detail);
       throw new Error("Transcription failed");
     }
     const json = (await res.json()) as { results?: { channels?: { alternatives?: { transcript?: string }[] }[] } };
     // Silence or an unreadable file comes back with no alternatives: an empty transcript, not an error.
     return { transcript: (json.results?.channels?.[0]?.alternatives?.[0]?.transcript ?? "").trim() };
   });
+

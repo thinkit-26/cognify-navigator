@@ -4,6 +4,8 @@
   "compatibility_date": "2025-09-24",
   "compatibility_flags": ["nodejs_compat"],
   "main": "src/server.ts",
+  // Keeps the Worker's console output (e.g. why speech-to-text failed) in Cloudflare → Observability.
+  "observability": { "enabled": true },
   // Preview builds (any branch except main) run `wrangler preview`, which requires this block.
   // Only public values here: the Supabase URL and publishable key. Never put a secret
   // (SUPABASE_SERVICE_ROLE_KEY, GEMINI_API_KEY, DEEPGRAM_API_KEY) in this file; set secrets in Cloudflare.

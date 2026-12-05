@@ -120,13 +120,40 @@ function VivaPage() {
   // Integrity flags for the teacher (not penalties): leaving the tab, leaving full screen, pasting.
   const questionNumberRef = useRef(1);
   questionNumberRef.current = questionNumber;
+
+  // Leaving the tab while a question is on screen ends that answer: only what was said before
+  // leaving is marked, so a student can't look answers up and keep talking (the mic keeps
+  // recording in the background on phones). Nothing new starts until they're back.
+  const [hidden, setHidden] = useState(false);
+  const left = useRef(false);
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
+  const onLeave = useRef(() => {});
+  onLeave.current = () => {
+    if (!question || isSubmitting || left.current) return;
+    if (phaseRef.current === "recording") {
+      left.current = true;
+      noteStopReason("left_tab");
+      setPhase("processing"); // stops the recorder; what was heard so far is marked
+    } else if (phaseRef.current === "reading") {
+      left.current = true;
+      void submit(followUp ? "" : "No answer recorded");
+    }
+  };
   useEffect(() => {
     if (!sessionId) return;
     let sent = 0;
     const flag = (kind: FlagKind, detail?: string) => {
       if (sent++ < 200) void logFlag(sessionId, kind, questionNumberRef.current, detail);
     };
-    const onVisibility = () => document.visibilityState === "hidden" && flag("tab_hidden");
+    const onVisibility = () => {
+      const away = document.visibilityState === "hidden";
+      setHidden(away);
+      if (away) {
+        flag("tab_hidden");
+        onLeave.current();
+      }
+    };
     const onFullscreen = () => !document.fullscreenElement && flag("left_fullscreen");
     // Only the length is kept, never the pasted text.
     const onPaste = (e: ClipboardEvent) =>
@@ -157,7 +184,7 @@ function VivaPage() {
 
   // Master countdown — advances phase automatically when it hits 0
   useEffect(() => {
-    if (phase === "processing") return;
+    if (phase === "processing" || hidden) return;
 
     if (timeLeft <= 0) {
       if (phase === "reading") {
@@ -175,7 +202,7 @@ function VivaPage() {
 
     const timer = setTimeout(() => setTimeLeft((t) => t - 1), 1000);
     return () => clearTimeout(timer);
-  }, [timeLeft, phase, speaking]);
+  }, [timeLeft, phase, speaking, hidden]);
 
   function handleTranscriptChange(text: string) {
     transcriptRef.current = text;
@@ -187,7 +214,7 @@ function VivaPage() {
     const spoken = typedRef.current.trim() || transcriptRef.current.trim();
 
     // An empty reply to a follow-up just keeps the first mark, so it is not asked again.
-    if (!followUp && !spoken && emptyRetriedFor.current !== questionNumber) {
+    if (!left.current && !followUp && !spoken && emptyRetriedFor.current !== questionNumber) {
       emptyRetriedFor.current = questionNumber;
       setNotice("We couldn't hear your answer. Check your microphone and try again.");
       handleTranscriptionFailed();
@@ -210,7 +237,8 @@ function VivaPage() {
 
       // Close this answer's diagnostic line before the next question opens one.
       endResponse();
-      setNotice(null);
+      setNotice(left.current ? "You left the viva tab, so that answer ended there." : null);
+      left.current = false;
 
       if (response.status === "already_answered") {
         await loadQuestion();
@@ -252,8 +280,9 @@ function VivaPage() {
   // and return to reading so the student answers again instead of sitting on a
   // permanently disabled "Processing" screen.
   function handleTranscriptionFailed() {
-    // The audio could not be transcribed, but a typed answer does not need it.
-    if (typedRef.current.trim()) {
+    // The audio could not be transcribed, but a typed answer does not need it. After leaving the
+    // tab there is no second try either: the answer is what was heard before leaving.
+    if (typedRef.current.trim() || left.current) {
       void handleTranscriptionDone();
       return;
     }
@@ -391,6 +420,7 @@ function VivaPage() {
             onTranscriptionDone={handleTranscriptionDone}
             onTranscriptionFailed={handleTranscriptionFailed}
             answerTyped={() => !!typedRef.current.trim()}
+            hint={shownText}
           />
           <label className="flex flex-col">
             <span className="mb-2 flex h-7 items-center text-xs font-extrabold tracking-widest text-navy/50 dark:text-cream/50">

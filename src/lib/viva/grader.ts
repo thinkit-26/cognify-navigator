@@ -100,3 +100,16 @@ export function safeFollowUp(followUp: string | null | undefined, question: stri
   const leaked = tokens(text).some((w) => keyWords.has(w) && !allowed.has(w) && !ASKING_WORDS.has(w));
   return leaked ? GENERIC_FOLLOW_UP : text;
 }
+
+// Words that set a question up rather than name its subject.
+const QUESTION_WORDS = new Set(["explain", "following", "terms", "term", "example", "examples", "give", "describe", "state", "write", "name", "define", "kept"]);
+
+/** Subject words from a question (4+ letters, distinct, at most 30), sent to speech-to-text as
+ *  spelling hints. Deepgram allows 500 tokens of key terms per request. */
+export function keyTerms(question: string): string[] {
+  const out = new Set<string>();
+  for (const w of (question ?? "").toLowerCase().match(/[a-z][a-z'-]{3,}/g) ?? []) {
+    if (!STOP_WORDS.has(w) && !QUESTION_WORDS.has(w)) out.add(w);
+  }
+  return [...out].slice(0, 30);
+}
