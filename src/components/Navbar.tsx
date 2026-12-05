@@ -14,6 +14,9 @@ const links = [
   { to: "/contact", label: "Contact", hash: "" },
 ];
 
+const pill =
+  "rounded-full border-2 border-navy/30 px-4 py-1 text-center text-[0.78rem] font-bold text-navy transition hover:border-navy dark:text-cream whitespace-nowrap max-[359px]:px-2.5 max-[359px]:text-[0.7rem]";
+
 export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
@@ -39,47 +42,52 @@ export function Navbar() {
           : "bg-transparent"
       }`}
     >
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 md:px-8">
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => setOpen((v) => !v)}
-            className="grid h-10 w-10 place-items-center rounded-full border-2 border-navy/30 bg-transparent text-navy transition hover:border-navy"
-            aria-label="Menu"
-          >
-            {open ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-          </button>
-          <Link to="/" className="flex shrink-0 items-center" aria-label="Cognify">
-            <LogoFull className="h-[46px] w-[46px] opacity-95 md:h-16 md:w-16 dark:brightness-0 dark:invert" />
-          </Link>
-        </div>
+      <div className="mx-auto max-w-7xl px-5 py-4 md:px-8">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 min-[360px]:gap-3">
+            <button
+              onClick={() => setOpen((v) => !v)}
+              className="grid h-10 w-10 place-items-center rounded-full border-2 border-navy/30 bg-transparent text-navy transition hover:border-navy"
+              aria-label="Menu"
+            >
+              {open ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            </button>
+            <Link to="/" className="flex shrink-0 items-center" aria-label="Cognify">
+              <LogoFull className="h-[46px] w-[46px] opacity-95 md:h-16 md:w-16 dark:brightness-0 dark:invert" />
+            </Link>
+          </div>
 
-        <div className="flex items-center gap-3">
-          <Link
-            to="/pyqs"
-            className="rounded-full border-2 border-navy/30 px-4 py-1 text-[0.78rem] font-bold text-navy transition hover:border-navy dark:text-cream"
-          >
+          <div className="flex items-center gap-2 md:gap-3">
+            <Link to="/pyqs" className={`${pill} hidden md:inline-block`}>
+              Previous Year Papers
+            </Link>
+            <Link to="/derivations" className={`${pill} hidden md:inline-block`}>
+              Derivations
+            </Link>
+            <Link
+              to="/viva/gate"
+              className="inline-flex items-center gap-1.5 rounded-full bg-navy px-4 py-1.5 text-[0.78rem] font-bold text-white shadow-sm whitespace-nowrap max-[359px]:px-2.5 max-[359px]:text-[0.7rem] transition hover:bg-navy/90 dark:bg-cream dark:text-navy dark:hover:bg-cream/90"
+            >
+              <Mic2 className="h-3.5 w-3.5 max-[359px]:hidden" />
+              Start AI Viva
+            </Link>
+            <Link
+              to="/login"
+              className="rounded-full bg-gradient-to-r from-[#E2740A] to-[#FBBF24] px-4 py-1.5 text-[0.78rem] font-bold text-white shadow-sm whitespace-nowrap max-[359px]:px-2.5 max-[359px]:text-[0.7rem]"
+            >
+              Login
+            </Link>
+            <ThemeToggle />
+          </div>
+        </div>
+        {/* Phones: the two study links get their own row so every button stays visible. */}
+        <div className="mt-3 grid grid-cols-2 gap-2 md:hidden">
+          <Link to="/pyqs" className={pill}>
             Previous Year Papers
           </Link>
-          <Link
-            to="/derivations"
-            className="hidden rounded-full border-2 border-navy/30 px-4 py-1 text-[0.78rem] font-bold text-navy transition hover:border-navy md:inline-block dark:text-cream"
-          >
+          <Link to="/derivations" className={pill}>
             Derivations
           </Link>
-          <Link
-            to="/viva/gate"
-            className="inline-flex items-center gap-1.5 rounded-full bg-navy px-4 py-1.5 text-[0.78rem] font-bold text-white shadow-sm transition hover:bg-navy/90 dark:bg-cream dark:text-navy dark:hover:bg-cream/90"
-          >
-            <Mic2 className="h-3.5 w-3.5" />
-            Start AI Viva
-          </Link>
-          <Link
-            to="/login"
-            className="rounded-full bg-gradient-to-r from-[#E2740A] to-[#FBBF24] px-4 py-1.5 text-[0.78rem] font-bold text-white shadow-sm"
-          >
-            Login
-          </Link>
-          <ThemeToggle />
         </div>
       </div>
       {open && (
