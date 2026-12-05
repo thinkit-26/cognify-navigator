@@ -16,8 +16,14 @@ interface Recognition {
 type RecognitionCtor = new () => Recognition;
 
 export function liveTranscriptSupported(): boolean {
-  return typeof window !== "undefined" && !!recognitionCtor();
+  return typeof window !== "undefined" && !!recognitionCtor() && !isIOS();
 }
+
+// On iPhone and iPad (every browser there is Safari underneath) the page gets one microphone at a
+// time: starting speech recognition takes it from the recorder, which then stops or records
+// silence mid-answer. So the recording, which is what gets marked, keeps the mic there.
+const isIOS = () =>
+  /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
 function recognitionCtor(): RecognitionCtor | undefined {
   const w = window as unknown as { SpeechRecognition?: RecognitionCtor; webkitSpeechRecognition?: RecognitionCtor };
@@ -27,7 +33,7 @@ function recognitionCtor(): RecognitionCtor | undefined {
 /** Starts listening and calls onText with everything heard so far. Returns stop, or null if unsupported. */
 export function startLiveTranscript(onText: (text: string) => void): (() => void) | null {
   const Ctor = recognitionCtor();
-  if (!Ctor) return null;
+  if (!Ctor || !liveTranscriptSupported()) return null;
 
   let stopped = false;
   let heard = ""; // finished phrases, kept across restarts

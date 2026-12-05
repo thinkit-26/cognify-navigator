@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { GENERIC_FOLLOW_UP, keywordGrade, keywords, safeFollowUp, tokens } from "./grader";
+import { GENERIC_FOLLOW_UP, keywordGrade, keywords, safeFollowUp, tokens, keyTerms } from "./grader";
 
 const Q = "What is a balanced chemical equation?";
 const KEY = "A balanced chemical equation has an equal number of atoms of each element on both the reactant and product sides.";
@@ -28,4 +28,10 @@ test("a follow-up that leaks the key is replaced", () => {
   assert.equal(safeFollowUp("Why must the atoms stay the same?", Q, KEY, said), "Why must the atoms stay the same?");
   assert.equal(safeFollowUp("", Q, KEY, said), GENERIC_FOLLOW_UP);
   assert.equal(safeFollowUp("Can you tell me why?", Q, KEY + " It does not tell us.", said), "Can you tell me why?");
+});
+
+test("key terms keep the subject words of a question, once each", () => {
+  assert.deepEqual(keyTerms("Why is the leaf heated in alcohol? Explain the following terms with one example."), ["leaf", "heated", "alcohol"]);
+  assert.deepEqual(keyTerms("What criteria do we use to decide whether something is alive?"), ["criteria", "decide", "whether", "something", "alive"]);
+  assert.equal(keyTerms("chlorophyll ".repeat(50)).length, 1);
 });

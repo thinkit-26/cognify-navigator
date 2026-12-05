@@ -9,7 +9,7 @@
  * auth tokens, or a full transcript — only lengths and a short preview.
  */
 
-export type StopReason = "timer" | "manual" | "unmount" | "unknown";
+export type StopReason = "timer" | "manual" | "left_tab" | "unmount" | "unknown";
 // "typed": the student typed the answer, so the audio was never sent for transcription.
 export type TranscribeStatus = "ok" | "empty" | "timeout" | "http_error" | "network" | "typed";
 

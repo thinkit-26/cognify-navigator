@@ -29,9 +29,11 @@ export const submitFollowUp = (sessionId: string, questionId: number, reply: str
 
 export const getEvaluation = (sessionId: string) => vivaEvaluation({ data: { sessionId } });
 
-export async function transcribeAudio(blob: Blob): Promise<string> {
+/** `hint` is the question on screen: its words help speech-to-text spell subject terms right. */
+export async function transcribeAudio(blob: Blob, hint = ""): Promise<string> {
   const form = new FormData();
   form.append("file", blob, "recording.webm");
+  form.append("hint", hint.slice(0, 500));
   const { transcript } = await vivaTranscribe({ data: form });
   return transcript;
 }
