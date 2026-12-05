@@ -192,6 +192,11 @@ function ResultsPage() {
 
   return (
     <VivaShell>
+      <div className="mb-6 flex flex-wrap justify-end gap-3">
+        <Button onClick={handleDownload}>Download report</Button>
+        <Button variant="outline" onClick={() => navigate({ to: "/viva/history" })}>Dashboard</Button>
+        <Button variant="outline" onClick={() => navigate({ to: "/" })}>Return home</Button>
+      </div>
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -325,11 +330,6 @@ function ResultsPage() {
         ))}
       </div>
 
-      <div className="mt-12 flex flex-wrap justify-center gap-4">
-        <Button onClick={handleDownload}>Download report</Button>
-        <Button variant="outline" onClick={() => navigate({ to: "/viva/history" })}>Dashboard</Button>
-        <Button variant="outline" onClick={() => navigate({ to: "/" })}>Return home</Button>
-      </div>
     </VivaShell>
   );
 }
