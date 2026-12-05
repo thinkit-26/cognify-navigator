@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import Button from "@/components/viva/Button";
 import { Mic, Clock, BrainCircuit, CheckCircle2, ShieldCheck } from "lucide-react";
 import { startViva } from "@/lib/viva/api";
-import { useExamLock } from "@/lib/viva/useExamLock";
+import { enterFullscreen, useExamLock } from "@/lib/viva/useExamLock";
 import { requireVivaAccess } from "@/lib/viva/guard";
 import { Eyebrow, VivaError, VivaShell, vivaCard } from "@/components/viva/Shell";
 import { niceTopic } from "@/lib/viva/dashboardData";
@@ -39,6 +39,8 @@ function InstructionsPage() {
   }, [navigate]);
 
   async function handleStart() {
+    enterFullscreen(); // must come before the waits below, or the browser refuses it
+    const leaveFullscreen = () => document.fullscreenElement && void document.exitFullscreen().catch(() => {});
     setStarting(true);
     setError(null);
 
@@ -54,6 +56,7 @@ function InstructionsPage() {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       stream.getTracks().forEach((track) => track.stop());
     } catch {
+      leaveFullscreen();
       setStarting(false);
       setError("Microphone access is required. Please allow microphone access and try again.");
       return;
@@ -63,9 +66,10 @@ function InstructionsPage() {
       const session = await startViva(chapters, topics);
 
       localStorage.setItem("sessionId", session.session_id);
-      lockExam(); // while the click still allows full screen
+      lockExam();
       navigate({ to: "/viva/viva" });
     } catch {
+      leaveFullscreen();
       setStarting(false);
       setError("We couldn't start the viva. Check your internet connection and try again.");
     }
