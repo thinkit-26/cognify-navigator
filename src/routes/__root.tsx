@@ -14,6 +14,7 @@ import appCss from "../styles.css?url";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
+import { UpdateWatcher } from "@/components/UpdateWatcher";
 import { AuthProvider } from "@/lib/auth-context";
 
 
@@ -139,6 +140,7 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <UpdateWatcher />
       {!hideChrome && <Navbar />}
       <main className="min-h-screen">
         {/* only the admin page needs the Supabase session here, so other pages never touch Supabase */}

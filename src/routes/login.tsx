@@ -12,6 +12,8 @@ export const Route = createFileRoute("/login")({
   head: () => ({ meta: [{ title: "Sign in, Cognify Institute" }] }),
 });
 
+import { REMEMBER_KEY } from "@/components/UpdateWatcher";
+
 type Mode = "signin" | "signup";
 
 function LoginPage() {
@@ -23,6 +25,7 @@ function LoginPage() {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [agree, setAgree] = useState(false);
+  const [remember, setRemember] = useState(false);
   const [err, setErr] = useState("");
   const [info, setInfo] = useState("");
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -67,6 +70,7 @@ function LoginPage() {
       if (!agree) return setErr("Please accept the Terms of Service and Privacy Policy.");
     }
     setBusy(true);
+    localStorage.setItem(REMEMBER_KEY, mode === "signup" || remember ? "1" : "0");
     const { data, error } =
       mode === "signup"
         ? await supabase.auth.signUp({ email, password, options: { data: { full_name: name, class_level: cls } } })
@@ -220,7 +224,7 @@ function LoginPage() {
                   {mode === "signin" && (
                     <div className="flex items-center justify-between text-xs">
                       <label className="flex items-center gap-2 text-navy/65">
-                        <input type="checkbox" className="h-4 w-4 rounded border-navy/30 accent-orange" />
+                        <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="h-4 w-4 rounded border-navy/30 accent-orange" />
                         Remember me
                       </label>
                       <button type="button" onClick={forgotPassword} className="font-bold text-orange hover:underline">
