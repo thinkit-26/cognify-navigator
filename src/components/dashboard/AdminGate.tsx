@@ -7,7 +7,7 @@ const field =
   "h-12 w-full rounded-full border-2 border-navy/30 bg-white px-5 text-sm font-bold text-navy focus:border-navy focus:outline-none dark:bg-white/5 dark:text-cream";
 
 // Admin tools write through Supabase row level security, so they need a real Supabase admin session
-// (not the cheat-code login). Shows a sign-in form until there is one, then renders the children.
+// Shows a sign-in form until there is one, then renders the children.
 // The check reads the saved session locally and gives up after 10s, so it can never sit on "Checking access".
 export function AdminGate({ reason, children }: { reason: string; children: ReactNode }) {
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);

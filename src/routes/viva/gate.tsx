@@ -1,7 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowRight, Eye, EyeOff, Lock, Mail, User, AudioLines, ClipboardCheck, LineChart } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Lock, Mail, User, AudioLines, ClipboardCheck, LineChart, GraduationCap } from "lucide-react";
+import { CLASS_OPTIONS } from "@/lib/classes";
 import { supabase } from "@/integrations/supabase/client";
 import Button from "@/components/viva/Button";
 import { LogoFull } from "@/components/Logo";
@@ -24,6 +25,7 @@ function VivaLogin() {
   const reduce = useReducedMotion();
   const [mode, setMode] = useState<Mode>("signin");
   const [name, setName] = useState("");
+  const [cls, setCls] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
@@ -49,6 +51,7 @@ function VivaLogin() {
     if (!email.trim() || !password) return setError("Enter your email and password.");
     if (mode === "signup") {
       if (!name.trim()) return setError("Enter your full name.");
+      if (!cls) return setError("Choose your class.");
       if (password.length < 6) return setError("Your password needs at least 6 characters.");
     }
     setBusy(true);
@@ -58,7 +61,7 @@ function VivaLogin() {
           ? await supabase.auth.signUp({
               email: email.trim(),
               password,
-              options: { data: { full_name: name.trim() } },
+              options: { data: { full_name: name.trim(), class_level: cls } },
             })
           : await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (authError) throw authError;
@@ -166,6 +169,15 @@ function VivaLogin() {
                     <label className={`${field} mb-4`}>
                       <User className="shrink-0 text-orange" size={20} />
                       <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" placeholder="Full name" className={input} />
+                    </label>
+                    <label className={`${field} mb-4`}>
+                      <GraduationCap className="shrink-0 text-orange" size={20} />
+                      <select value={cls} onChange={(e) => setCls(e.target.value)} aria-label="Class" className={input}>
+                        <option value="">Your class</option>
+                        {CLASS_OPTIONS.map((c) => (
+                          <option key={c} value={c}>{`Class ${c}`}</option>
+                        ))}
+                      </select>
                     </label>
                   </motion.div>
                 )}

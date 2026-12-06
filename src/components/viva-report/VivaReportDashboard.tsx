@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { getChapters } from "@/lib/viva/api";
 import { Skeleton, SkeletonRows } from "@/components/Skeleton";
+import { CLASS_OPTIONS, classKey, classLabel } from "@/lib/classes";
 import type { Tables } from "@/integrations/supabase/types";
 import { downloadVivaReport } from "@/lib/viva/report";
 import {
@@ -491,12 +492,14 @@ function ClassView({ sessions, slim, names, pick, changes, flags }: {
 
 // mode "student": the signed-in student's own results. mode "admin": every student (row level
 // security only returns other students' rows to an admin session) with a picker for one student.
-export function VivaReportDashboard({ mode }: { mode: "student" | "admin" }) {
+export function VivaReportDashboard({ mode, initialStudent = null }: { mode: "student" | "admin"; initialStudent?: string | null }) {
   const [sessions, setSessions] = useState<Session[] | null>(null);
   const [slim, setSlim] = useState<SlimAnswer[]>([]);
   const [names, setNames] = useState<Record<string, Profile>>({});
   const [cache, setCache] = useState<Record<string, Answer[]>>({});
-  const [sel, setSel] = useState("all");
+  const [sel, setSel] = useState(initialStudent ?? "all");
+  // Teachers can look at one class at a time: "all", "9".."12", or "none" (no class set yet).
+  const [cls, setCls] = useState("all");
   const [me, setMe] = useState<{ id: string; name: string } | null>(null);
   const [error, setError] = useState("");
   const [pdfBusy, setPdfBusy] = useState(false);
@@ -630,13 +633,18 @@ export function VivaReportDashboard({ mode }: { mode: "student" | "admin" }) {
   };
 
   const shownName = mode === "student" ? null : userId ? names[userId]?.full_name || "This student" : null;
-  const students = [...new Set((sessions ?? []).map((s) => s.user_id))].sort((a, b) => (names[a]?.full_name ?? "").localeCompare(names[b]?.full_name ?? ""));
+  const inClassFilter = (id: string) => cls === "all" || (cls === "none" ? classKey(names[id]?.class_level) === null : classKey(names[id]?.class_level) === cls);
+  const students = [...new Set((sessions ?? []).map((s) => s.user_id))]
+    .filter((id) => inClassFilter(id) || id === sel)
+    .sort((a, b) => (names[a]?.full_name ?? "").localeCompare(names[b]?.full_name ?? ""));
+  const classSessions = useMemo(() => (sessions ?? []).filter((s) => inClassFilter(s.user_id)), [sessions, cls, names]); // eslint-disable-line react-hooks/exhaustive-deps
+  const classSlim = useMemo(() => slim.filter((a) => inClassFilter(a.user_id)), [slim, cls, names]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="vr">
       <div className="bar">
         <div className="head">
-          <h2 className="title">{mode === "student" ? (me ? `${me.name}'s report` : "") : userId ? `${shownName}'s report` : "Viva report, all students"}</h2>
+          <h2 className="title">{mode === "student" ? (me ? `${me.name}'s report` : "") : userId ? `${shownName}'s report` : `Viva report, ${cls === "all" ? "all students" : cls === "none" ? "students with no class" : classLabel(cls)}`}</h2>
           {mode === "admin" && !userId && <p className="sub">Latest 500 attempts</p>}
           {userId && (
             <button type="button" className="btn" onClick={pdf} disabled={pdfBusy || !mine.some((s) => s.status === "completed")}>
@@ -646,10 +654,17 @@ export function VivaReportDashboard({ mode }: { mode: "student" | "admin" }) {
         </div>
         {mode === "admin" && sessions && (
           <div className="tools">
+            <select value={cls} onChange={(e) => { setCls(e.target.value); setSel("all"); }} aria-label="Class">
+              <option value="all">All classes</option>
+              {CLASS_OPTIONS.map((c) => (
+                <option key={c} value={c}>{`Class ${c}`}</option>
+              ))}
+              <option value="none">No class set</option>
+            </select>
             <select value={sel} onChange={(e) => setSel(e.target.value)} aria-label="Student">
-              <option value="all">All students</option>
+              <option value="all">{cls === "all" ? "All students" : `All of ${cls === "none" ? "no class" : classLabel(cls)}`}</option>
               {students.map((id) => (
-                <option key={id} value={id}>{names[id]?.full_name || "Unnamed student"}</option>
+                <option key={id} value={id}>{`${names[id]?.full_name || "Unnamed student"} (${classLabel(names[id]?.class_level)})`}</option>
               ))}
             </select>
           </div>
@@ -674,7 +689,7 @@ export function VivaReportDashboard({ mode }: { mode: "student" | "admin" }) {
         </div>
       )}
       {sessions && (mode === "admin" || me) && (mode === "admin" && !userId ? (
-        <ClassView sessions={sessions} slim={slim} names={names} pick={setSel} changes={changes} flags={flags} />
+        <ClassView sessions={classSessions} slim={classSlim} names={names} pick={setSel} changes={changes} flags={flags} />
       ) : (
         <StudentView
           name={shownName}

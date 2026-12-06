@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { ArrowLeft, Check } from "lucide-react";
 import { LogoFull } from "@/components/Logo";
 import { Rocket, Star } from "@/components/Doodles";
+import { ClassPrompt } from "@/components/viva/ClassPrompt";
 
 /* Shared look for every Viva page: the site's cream canvas and dot grid, navy and orange, notched cards. */
 
@@ -95,6 +96,7 @@ export function VivaShell({
 }) {
   return (
     <div className="relative isolate min-h-screen bg-background">
+      <ClassPrompt />
       <div className="maze-bg absolute inset-0 -z-10 opacity-50" />
       {!compact && (
         <>

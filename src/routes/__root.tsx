@@ -141,8 +141,8 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {!hideChrome && <Navbar />}
       <main className="min-h-screen">
-        {/* only the dashboards need the Supabase session, so other pages never touch Supabase */}
-        {pathname === "/admin" || pathname === "/dashboard" ? (
+        {/* only the admin page needs the Supabase session here, so other pages never touch Supabase */}
+        {pathname === "/admin" ? (
           <AuthProvider>
             <Outlet />
           </AuthProvider>

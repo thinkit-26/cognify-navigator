@@ -1,7 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
+import { CLASS_OPTIONS } from "@/lib/classes";
 import { supabase } from "@/integrations/supabase/client";
-import { ArrowRight, Mail, Lock, User, Eye, EyeOff } from "lucide-react";
+import { ArrowRight, Mail, Lock, User, Eye, EyeOff, GraduationCap } from "lucide-react";
 import { LogoFull } from "@/components/Logo";
 import { Astronaut, Rocket, Star } from "@/components/Doodles";
 import { LoginWave } from "@/components/LoginWave";
@@ -17,6 +18,7 @@ function LoginPage() {
   const [mode, setMode] = useState<Mode>("signin");
   const [showPw, setShowPw] = useState(false);
   const [name, setName] = useState("");
+  const [cls, setCls] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -59,6 +61,7 @@ function LoginPage() {
     if (!email || !password) return setErr("Please enter your email and password.");
     if (mode === "signup") {
       if (!name) return setErr("Please enter your full name.");
+      if (!cls) return setErr("Please choose your class.");
       if (password.length < 6) return setErr("Password must be at least 6 characters.");
       if (password !== confirm) return setErr("Passwords do not match.");
       if (!agree) return setErr("Please accept the Terms of Service and Privacy Policy.");
@@ -66,7 +69,7 @@ function LoginPage() {
     setBusy(true);
     const { data, error } =
       mode === "signup"
-        ? await supabase.auth.signUp({ email, password, options: { data: { full_name: name } } })
+        ? await supabase.auth.signUp({ email, password, options: { data: { full_name: name, class_level: cls } } })
         : await supabase.auth.signInWithPassword({ email, password });
     setBusy(false);
     if (error) return setErr(error.message);
@@ -77,7 +80,7 @@ function LoginPage() {
       .eq("user_id", data.session.user.id)
       .eq("role", "admin")
       .maybeSingle();
-    navigate({ to: admin ? "/admin" : "/dashboard" });
+    navigate({ to: admin ? "/admin" : "/viva/history" });
   };
 
 
@@ -139,6 +142,22 @@ function LoginPage() {
                         onChange={(e) => setName(e.target.value)}
                         className="w-full bg-transparent text-sm font-medium text-navy outline-none placeholder:text-navy/40"
                       />
+                    </Field>
+                  )}
+
+                  {mode === "signup" && (
+                    <Field icon={<GraduationCap className="h-4 w-4" />}>
+                      <select
+                        value={cls}
+                        onChange={(e) => setCls(e.target.value)}
+                        aria-label="Class"
+                        className="w-full bg-transparent text-sm font-medium text-navy outline-none"
+                      >
+                        <option value="">Your class</option>
+                        {CLASS_OPTIONS.map((c) => (
+                          <option key={c} value={c}>{`Class ${c}`}</option>
+                        ))}
+                      </select>
                     </Field>
                   )}
 
