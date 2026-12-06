@@ -1,7 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
-import { getCheatRole, clearCheatRole } from "@/lib/cheat";
 
 type Role = "admin" | "student";
 
@@ -73,34 +72,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signOut = async () => {
-    clearCheatRole();
     // "local" clears this browser at once; the default also waits on a server round trip, which is what hung.
     await supabase.auth.signOut({ scope: "local" });
   };
 
-  const cheat = getCheatRole();
-  const cheatProfile: Profile | null = cheat
-    ? {
-        id: "cheat-" + cheat,
-        full_name: cheat === "admin" ? "Aseem Bajaj" : "Abhay Sharma",
-        class_level: cheat === "admin" ? "Administrator" : "Class 11, PCM",
-        school: "Cognify Institute",
-        photo_url: null,
-        streak_days: 12,
-        target_score: 95,
-        subjects: ["Maths", "Physics", "Chemistry"],
-      }
-    : profile;
-  const cheatRoles: Role[] = cheat ? [cheat] : roles;
-
   const value: AuthState = {
     session,
     user: session?.user ?? null,
-    profile: cheatProfile,
-    roles: cheatRoles,
-    isAdmin: cheatRoles.includes("admin"),
-    isStudent: cheatRoles.includes("student"),
-    loading: cheat ? false : loading,
+    profile,
+    roles,
+    isAdmin: roles.includes("admin"),
+    isStudent: roles.includes("student"),
+    loading,
     refresh,
     signOut,
   };

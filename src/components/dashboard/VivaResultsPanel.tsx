@@ -3,10 +3,10 @@ import { VivaReportDashboard } from "@/components/viva-report/VivaReportDashboar
 
 // Every student's viva report. Other students' rows only come back to a real Supabase admin session
 // (row level security), which AdminGate makes sure of.
-export function VivaResultsPanel() {
+export function VivaResultsPanel({ studentId = null }: { studentId?: string | null }) {
   return (
     <AdminGate reason="see viva results">
-      <VivaReportDashboard mode="admin" />
+      <VivaReportDashboard mode="admin" initialStudent={studentId} />
     </AdminGate>
   );
 }
