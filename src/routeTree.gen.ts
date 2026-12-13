@@ -15,6 +15,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as PyqsRouteImport } from './routes/pyqs'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as NarratedSolutionsRouteImport } from './routes/narrated-solutions'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as DerivationsRouteImport } from './routes/derivations'
 import { Route as DashboardRouteImport } from './routes/dashboard'
@@ -58,6 +59,11 @@ const PyqsRoute = PyqsRouteImport.update({
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NarratedSolutionsRoute = NarratedSolutionsRouteImport.update({
+  id: '/narrated-solutions',
+  path: '/narrated-solutions',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -138,6 +144,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof DashboardRoute
   '/derivations': typeof DerivationsRoute
   '/login': typeof LoginRoute
+  '/narrated-solutions': typeof NarratedSolutionsRoute
   '/privacy': typeof PrivacyRoute
   '/pyqs': typeof PyqsRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -160,6 +167,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof DashboardRoute
   '/derivations': typeof DerivationsRoute
   '/login': typeof LoginRoute
+  '/narrated-solutions': typeof NarratedSolutionsRoute
   '/privacy': typeof PrivacyRoute
   '/pyqs': typeof PyqsRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -183,6 +191,7 @@ export interface FileRoutesById {
   '/dashboard': typeof DashboardRoute
   '/derivations': typeof DerivationsRoute
   '/login': typeof LoginRoute
+  '/narrated-solutions': typeof NarratedSolutionsRoute
   '/privacy': typeof PrivacyRoute
   '/pyqs': typeof PyqsRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -207,6 +216,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/derivations'
     | '/login'
+    | '/narrated-solutions'
     | '/privacy'
     | '/pyqs'
     | '/reset-password'
@@ -229,6 +239,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/derivations'
     | '/login'
+    | '/narrated-solutions'
     | '/privacy'
     | '/pyqs'
     | '/reset-password'
@@ -251,6 +262,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/derivations'
     | '/login'
+    | '/narrated-solutions'
     | '/privacy'
     | '/pyqs'
     | '/reset-password'
@@ -274,6 +286,7 @@ export interface RootRouteChildren {
   DashboardRoute: typeof DashboardRoute
   DerivationsRoute: typeof DerivationsRoute
   LoginRoute: typeof LoginRoute
+  NarratedSolutionsRoute: typeof NarratedSolutionsRoute
   PrivacyRoute: typeof PrivacyRoute
   PyqsRoute: typeof PyqsRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -332,6 +345,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/narrated-solutions': {
+      id: '/narrated-solutions'
+      path: '/narrated-solutions'
+      fullPath: '/narrated-solutions'
+      preLoaderRoute: typeof NarratedSolutionsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -442,6 +462,7 @@ const rootRouteChildren: RootRouteChildren = {
   DashboardRoute: DashboardRoute,
   DerivationsRoute: DerivationsRoute,
   LoginRoute: LoginRoute,
+  NarratedSolutionsRoute: NarratedSolutionsRoute,
   PrivacyRoute: PrivacyRoute,
   PyqsRoute: PyqsRoute,
   ResetPasswordRoute: ResetPasswordRoute,

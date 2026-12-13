@@ -50,6 +50,39 @@ export type Database = {
         }
         Relationships: []
       }
+      narrated_solutions: {
+        Row: {
+          chapter: string
+          chapter_no: number | null
+          class_level: number
+          created_at: string
+          id: string
+          subject: string
+          title: string
+          youtube_id: string
+        }
+        Insert: {
+          chapter: string
+          chapter_no?: number | null
+          class_level: number
+          created_at?: string
+          id?: string
+          subject: string
+          title: string
+          youtube_id: string
+        }
+        Update: {
+          chapter?: string
+          chapter_no?: number | null
+          class_level?: number
+          created_at?: string
+          id?: string
+          subject?: string
+          title?: string
+          youtube_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           class_level: string | null
