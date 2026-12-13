@@ -132,6 +132,7 @@ export type Database = {
           paper_path: string
           solution_path: string | null
           subject: string
+          title: string | null
           year: string
         }
         Insert: {
@@ -143,6 +144,7 @@ export type Database = {
           paper_path: string
           solution_path?: string | null
           subject: string
+          title?: string | null
           year: string
         }
         Update: {
@@ -154,6 +156,7 @@ export type Database = {
           paper_path?: string
           solution_path?: string | null
           subject?: string
+          title?: string | null
           year?: string
         }
         Relationships: []
