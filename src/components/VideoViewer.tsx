@@ -43,10 +43,11 @@ export function VideoViewer({ id, title, onClose }: { id: string; title: string;
         </div>
       </header>
       <div className="flex flex-1 items-center justify-center p-4">
+        {/* No autoplay: YouTube counts a view only when its own play button is pressed. */}
         <iframe
-          src={`https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`}
+          src={`https://www.youtube-nocookie.com/embed/${id}?rel=0`}
           title={title}
-          allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+          allow="encrypted-media; picture-in-picture; fullscreen"
           allowFullScreen
           referrerPolicy="strict-origin-when-cross-origin"
           className="aspect-video w-full max-w-4xl rounded-2xl bg-black"
