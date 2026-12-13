@@ -16,6 +16,7 @@ const ext = (f: File) => f.name.split(".").pop()?.toLowerCase() ?? "pdf";
 function PyqUploadForm() {
   const [cls, setCls] = useState<number | null>(null);
   const [subject, setSubject] = useState<string | null>(null);
+  const [title, setTitle] = useState("");
   const [exam, setExam] = useState("");
   const [year, setYear] = useState("");
   const [paper, setPaper] = useState<File | null>(null);
@@ -57,12 +58,13 @@ function PyqUploadForm() {
       const paper_path = await upload(paper, folder);
       const solution_path = solution ? await upload(solution, folder) : null;
       const { error } = await withTimeout(
-        supabase.from("pyq_papers").insert({ class_level: cls, subject, exam: exam.trim(), year, paper_path, solution_path }),
+        supabase.from("pyq_papers").insert({ class_level: cls, subject, exam: exam.trim(), year, paper_path, solution_path, title: title.trim() || null }),
         30000,
         "Saving the paper timed out. Check the list below before trying again.",
       );
       if (error) throw error;
       setMsg("Uploaded. It is now live on the Previous Year Papers page.");
+      setTitle("");
       setPaper(null);
       setSolution(null);
       refresh();
@@ -91,6 +93,8 @@ function PyqUploadForm() {
           options={subjects.map((x) => ({ value: x, label: x }))}
           onChange={setSubject} />
       </div>
+      <div><label className={label} htmlFor="pyq-title">TITLE (OPTIONAL)</label>
+        <input id="pyq-title" className={input} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Set 2, Delhi" /></div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div><label className={label}>EXAM</label>
           <input className={input} value={exam} onChange={(e) => setExam(e.target.value)} placeholder="e.g. CBSE Board" /></div>
@@ -111,7 +115,7 @@ function PyqUploadForm() {
         <ul className="space-y-2 pt-4">
           {existing.map((p) => (
             <li key={p.id} className="flex items-center justify-between rounded-2xl border border-border px-4 py-2 text-sm dark:border-white/10">
-              <span className="font-bold text-navy dark:text-cream">{p.exam} · {p.year}{p.solution_path ? " · with solution" : ""}</span>
+              <span className="font-bold text-navy dark:text-cream">{p.title ? `${p.title} · ` : ""}{p.exam} · {p.year}{p.solution_path ? " · with solution" : ""}</span>
               <button type="button" onClick={() => remove(p)} className="text-xs font-bold text-rose-500">Delete</button>
             </li>
           ))}

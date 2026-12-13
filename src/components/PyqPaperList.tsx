@@ -35,15 +35,18 @@ export function PyqPaperList({
   const btn = "rounded-full border-2 border-navy/30 px-4 py-1 text-xs font-bold text-navy transition hover:border-navy dark:text-cream";
   return (
     <ul className="mt-4 space-y-3 text-left">
-      {papers.map((p) => (
+      {papers.map((p) => {
+        const name = p.title || `${p.exam} · ${p.year}`;
+        return (
         <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border px-4 py-3 dark:border-white/10">
-          <span className="font-bold text-navy dark:text-cream">
-            {p.exam} · {p.year}
+          <span className="min-w-0 font-bold text-navy dark:text-cream">
+            {name}
+            {p.title && <span className="block text-xs font-semibold text-muted-foreground">{p.exam} · {p.year}</span>}
           </span>
           <span className="flex gap-2">
             <a
               href={pyqFileUrl(p.paper_path)}
-              onClick={(e) => plain(e) && (e.preventDefault(), onOpen(p.paper_path, `${p.exam} · ${p.year} · Paper`))}
+              onClick={(e) => plain(e) && (e.preventDefault(), onOpen(p.paper_path, `${name} · Paper`))}
               className={btn}
             >
               Paper
@@ -51,7 +54,7 @@ export function PyqPaperList({
             {p.solution_path && (
               <a
                 href={pyqFileUrl(p.solution_path)}
-                onClick={(e) => plain(e) && (e.preventDefault(), onOpen(p.solution_path!, `${p.exam} · ${p.year} · Solution`))}
+                onClick={(e) => plain(e) && (e.preventDefault(), onOpen(p.solution_path!, `${name} · Solution`))}
                 className={btn}
               >
                 Solution
@@ -59,7 +62,8 @@ export function PyqPaperList({
             )}
           </span>
         </li>
-      ))}
+        );
+      })}
     </ul>
   );
 }
