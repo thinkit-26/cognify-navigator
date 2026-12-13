@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { AnimatePresence } from "framer-motion";
+import { FileViewer } from "@/components/FileViewer";
 import { supabase } from "@/integrations/supabase/client";
 import { SkeletonRows } from "@/components/Skeleton";
 import { withTimeout } from "@/lib/withTimeout";
@@ -7,7 +9,7 @@ import { FilePill } from "@/components/dashboard/FilePill";
 import { PyqPick as Pick } from "@/components/PyqPick";
 import { PYQ_SUBJECTS } from "@/data/pyqSubjects";
 import { PYQ_SESSIONS } from "@/data/pyqYears";
-import { listPapers } from "@/lib/pyqPapers";
+import { listPapers, pyqFileUrl } from "@/lib/pyqPapers";
 
 type Paper = Awaited<ReturnType<typeof listPapers>>[number];
 
@@ -26,6 +28,10 @@ function PyqUploadForm() {
   const [existing, setExisting] = useState<Paper[]>([]);
 
   const subjects = cls ? PYQ_SUBJECTS[cls] : [];
+
+  const [view, setView] = useState<{ path: string; title: string } | null>(null);
+  const [editing, setEditing] = useState<{ id: string; title: string } | null>(null);
+  const [listMsg, setListMsg] = useState("");
 
   const [listing, setListing] = useState(false);
   const refresh = () => {
@@ -81,9 +87,21 @@ function PyqUploadForm() {
     refresh();
   };
 
+  const saveTitle = async () => {
+    if (!editing) return;
+    setListMsg("");
+    // A save the database refuses changes no row and returns no error, so ask for the changed row back.
+    const { data, error } = await supabase.from("pyq_papers").update({ title: editing.title.trim() || null }).eq("id", editing.id).select("id");
+    if (error || !data?.length) return setListMsg(error?.message ?? "The title was not saved. Sign in as an admin and try again.");
+    setEditing(null);
+    refresh();
+  };
+
+  const action = "text-xs font-bold text-orange hover:underline";
   const input = "h-12 w-full rounded-full border-2 border-navy/30 bg-white px-5 text-sm font-bold text-navy focus:border-navy focus:outline-none dark:bg-white/5 dark:text-cream";
   const label = "mb-2 block text-xs font-bold tracking-[0.2em] text-orange";
   return (
+    <>
     <form onSubmit={submit} className="w-full max-w-5xl space-y-5">
       <div className="grid gap-4 sm:grid-cols-2">
         <Pick label="CLASS" placeholder="Select class" value={cls ? String(cls) : null}
@@ -113,15 +131,51 @@ function PyqUploadForm() {
       {listing && <SkeletonRows count={2} row="h-10 rounded-2xl" className="space-y-2 pt-4" />}
       {!listing && existing.length > 0 && (
         <ul className="space-y-2 pt-4">
-          {existing.map((p) => (
-            <li key={p.id} className="flex items-center justify-between rounded-2xl border border-border px-4 py-2 text-sm dark:border-white/10">
-              <span className="font-bold text-navy dark:text-cream">{p.title ? `${p.title} · ` : ""}{p.exam} · {p.year}{p.solution_path ? " · with solution" : ""}</span>
-              <button type="button" onClick={() => remove(p)} className="text-xs font-bold text-rose-500">Delete</button>
-            </li>
-          ))}
+          {existing.map((p) => {
+            const name = p.title || `${p.exam} · ${p.year}`;
+            return (
+              <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border px-4 py-2 text-sm dark:border-white/10">
+                {editing?.id === p.id ? (
+                  <span className="flex min-w-0 flex-1 items-center gap-3">
+                    <input
+                      autoFocus
+                      className="min-w-0 flex-1 rounded-full border-2 border-navy/20 bg-white px-4 py-1.5 text-sm text-navy focus:border-navy focus:outline-none dark:bg-white/5 dark:text-cream"
+                      value={editing.title}
+                      onChange={(e) => setEditing({ id: p.id, title: e.target.value })}
+                      // Enter saves the title; without this it would submit the upload form around the list.
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          saveTitle();
+                        }
+                        if (e.key === "Escape") setEditing(null);
+                      }}
+                      placeholder="e.g. Set 2, Delhi"
+                      aria-label={`Title of ${name}`}
+                    />
+                    <button type="button" onClick={saveTitle} className={action}>Save</button>
+                    <button type="button" onClick={() => setEditing(null)} className={action}>Cancel</button>
+                  </span>
+                ) : (
+                  <span className="min-w-0 font-bold text-navy dark:text-cream">{p.title ? `${p.title} · ` : ""}{p.exam} · {p.year}{p.solution_path ? " · with solution" : ""}</span>
+                )}
+                <span className="flex shrink-0 items-center gap-3">
+                  <button type="button" onClick={() => setView({ path: p.paper_path, title: `${name} · Paper` })} className={action}>Preview paper</button>
+                  {p.solution_path && (
+                    <button type="button" onClick={() => setView({ path: p.solution_path!, title: `${name} · Solution` })} className={action}>Preview solution</button>
+                  )}
+                  <button type="button" onClick={() => { setListMsg(""); setEditing({ id: p.id, title: p.title ?? "" }); }} className={action}>Edit title</button>
+                  <button type="button" onClick={() => remove(p)} className="text-xs font-bold text-rose-500">Delete</button>
+                </span>
+              </li>
+            );
+          })}
         </ul>
       )}
+      {listMsg && <p className="text-sm font-semibold text-rose-500">{listMsg}</p>}
     </form>
+      <AnimatePresence>{view && <FileViewer key={view.path} url={pyqFileUrl(view.path)} title={view.title} onClose={() => setView(null)} />}</AnimatePresence>
+    </>
   );
 }
 
