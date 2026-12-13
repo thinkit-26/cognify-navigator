@@ -1,12 +1,13 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { LayoutDashboard, Users, BookOpen, ClipboardList, FileQuestion, Sigma } from "lucide-react";
+import { LayoutDashboard, Users, BookOpen, ClipboardList, FileQuestion, Sigma, PlayCircle } from "lucide-react";
 import { DashboardSidebar } from "@/components/dashboard/Sidebar";
 import { OverviewPanel, StudentsPanel } from "@/components/dashboard/RosterPanels";
 import { PyqUploadPanel } from "@/components/dashboard/PyqUploadPanel";
 import { VivaResultsPanel } from "@/components/dashboard/VivaResultsPanel";
 import { VivaQuestionsPanel } from "@/components/dashboard/VivaQuestionsPanel";
 import { DerivationsUploadPanel } from "@/components/dashboard/DerivationsUploadPanel";
+import { NarratedSolutionsPanel } from "@/components/dashboard/NarratedSolutionsPanel";
 import { useAuth } from "@/lib/auth-context";
 import { useRoster } from "@/lib/useRoster";
 
@@ -15,7 +16,7 @@ export const Route = createFileRoute("/admin")({
   head: () => ({ meta: [{ title: "Admin, Cognify" }] }),
 });
 
-type Tab = "overview" | "students" | "pyqs" | "viva" | "vivaq" | "derivations";
+type Tab = "overview" | "students" | "pyqs" | "viva" | "vivaq" | "derivations" | "narrated";
 
 function AdminDashboard() {
   const navigate = useNavigate();
@@ -89,6 +90,12 @@ function AdminDashboard() {
             onClick: () => setTab("derivations"),
             active: tab === "derivations",
           },
+          {
+            label: "Narrated Solutions",
+            icon: PlayCircle,
+            onClick: () => setTab("narrated"),
+            active: tab === "narrated",
+          },
         ]}
       />
       <main className="min-w-0 flex-1 px-4 py-5 md:px-8 md:py-7">
@@ -101,6 +108,7 @@ function AdminDashboard() {
             {tab === "vivaq" && "Viva Questions"}
             {tab === "pyqs" && "Previous Year Papers"}
             {tab === "derivations" && "Derivations"}
+            {tab === "narrated" && "Narrated Solutions"}
           </h1>
           {(tab === "overview" || tab === "students") && list && (
             <p className="mt-1 text-xs text-navy/60 dark:text-cream/60 sm:text-sm">
@@ -122,6 +130,7 @@ function AdminDashboard() {
         {tab === "vivaq" && <VivaQuestionsPanel />}
         {tab === "pyqs" && <PyqUploadPanel />}
         {tab === "derivations" && <DerivationsUploadPanel />}
+        {tab === "narrated" && <NarratedSolutionsPanel />}
       </main>
     </div>
   );

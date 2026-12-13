@@ -10,12 +10,15 @@ const links = [
   { to: "/", label: "Programs", hash: "programs" },
   { to: "/", label: "Why Cognify", hash: "why" },
   { to: "/derivations", label: "Derivations", hash: "" },
+  { to: "/narrated-solutions", label: "Narrated Solutions", hash: "" },
   { to: "/testimonials", label: "Testimonials", hash: "" },
   { to: "/contact", label: "Contact", hash: "" },
 ];
 
 const pill =
   "rounded-full border-2 border-navy/30 px-4 py-1 text-center text-[0.78rem] font-bold text-navy transition hover:border-navy dark:text-cream whitespace-nowrap max-[359px]:px-2.5 max-[359px]:text-[0.7rem]";
+
+const rowPill = `${pill} flex items-center justify-center leading-tight !whitespace-normal !px-2`;
 
 export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
@@ -58,11 +61,14 @@ export function Navbar() {
           </div>
 
           <div className="flex items-center gap-2 md:gap-3">
-            <Link to="/pyqs" className={`${pill} hidden md:inline-block`}>
+            <Link to="/pyqs" className={`${pill} hidden lg:inline-block`}>
               Previous Year Papers
             </Link>
-            <Link to="/derivations" className={`${pill} hidden md:inline-block`}>
+            <Link to="/derivations" className={`${pill} hidden lg:inline-block`}>
               Derivations
+            </Link>
+            <Link to="/narrated-solutions" className={`${pill} hidden lg:inline-block`}>
+              Narrated Solutions
             </Link>
             <Link
               to="/viva/gate"
@@ -80,13 +86,16 @@ export function Navbar() {
             <ThemeToggle />
           </div>
         </div>
-        {/* Phones: the two study links get their own row so every button stays visible. */}
-        <div className="mt-3 grid grid-cols-2 gap-2 md:hidden">
-          <Link to="/pyqs" className={pill}>
+        {/* Phones and tablets: the study links share one row, wrapping their text, so the header stays short enough. */}
+        <div className="mt-3 grid grid-cols-3 gap-2 lg:hidden">
+          <Link to="/pyqs" className={rowPill}>
             Previous Year Papers
           </Link>
-          <Link to="/derivations" className={pill}>
+          <Link to="/derivations" className={rowPill}>
             Derivations
+          </Link>
+          <Link to="/narrated-solutions" className={rowPill}>
+            Narrated Solutions
           </Link>
         </div>
       </div>
